@@ -5,6 +5,7 @@ import { ConvexReactClient } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import type React from "react";
 import { OpenProjectsProvider } from "@/components/OpenProjectsContext";
+import { UserSync } from "@/components/UserSync";
 
 const convex = new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
@@ -15,6 +16,7 @@ interface ProvidersProps {
 function ConvexClientProvider({ children }: { children: React.ReactNode }) {
   return (
     <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+      <UserSync />
       <OpenProjectsProvider>{children}</OpenProjectsProvider>
     </ConvexProviderWithClerk>
   );

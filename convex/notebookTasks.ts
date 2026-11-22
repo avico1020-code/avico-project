@@ -42,12 +42,49 @@ export const add = mutation({
     const trimmedDescription = description.trim();
     if (!trimmedDescription) throw new Error("תיאור המשימה לא יכול להיות ריק");
 
+    const lower = trimmedName.toLowerCase();
+    const projects = await ctx.db
+      .query("projects")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
+      .collect();
+    const matched =
+      projects.find((p) => p.name.trim().toLowerCase() === lower) ??
+      projects.find((p) => p.coordinationNumber?.trim().toLowerCase() === lower) ??
+      projects.find((p) => {
+        const pn = p.name.trim().toLowerCase();
+        return pn.includes(lower) || lower.includes(pn);
+      });
+
     return await ctx.db.insert("notebookTasks", {
       name: trimmedName,
       description: trimmedDescription,
+      projectId: matched?._id,
       clerkId: identity.subject,
       createdAt: Date.now(),
     });
+  },
+});
+
+export const setProjectId = mutation({
+  args: {
+    id: v.id("notebookTasks"),
+    projectId: v.id("projects"),
+  },
+  handler: async (ctx, { id, projectId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    const task = await ctx.db.get(id);
+    if (!task || task.clerkId !== identity.subject) {
+      throw new Error("Task not found or access denied");
+    }
+
+    const project = await ctx.db.get(projectId);
+    if (!project || project.clerkId !== identity.subject) {
+      throw new Error("Project not found or access denied");
+    }
+
+    await ctx.db.patch(id, { projectId });
   },
 });
 
@@ -91,5 +128,64 @@ export const updateStatus = mutation({
     }
 
     await ctx.db.patch(id, { status });
+  },
+});
+
+export const update = mutation({
+  args: {
+    id: v.id("notebookTasks"),
+    name: v.string(),
+    description: v.string(),
+  },
+  handler: async (ctx, { id, name, description }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    const task = await ctx.db.get(id);
+    if (!task || task.clerkId !== identity.subject) {
+      throw new Error("Task not found or access denied");
+    }
+
+    const trimmedName = name.trim();
+    if (!trimmedName) throw new Error("שם המשימה לא יכול להיות ריק");
+
+    const trimmedDescription = description.trim();
+    if (!trimmedDescription) throw new Error("תיאור המשימה לא יכול להיות ריק");
+
+    await ctx.db.patch(id, {
+      name: trimmedName,
+      description: trimmedDescription,
+    });
+  },
+});
+
+export const remove = mutation({
+  args: { id: v.id("notebookTasks") },
+  handler: async (ctx, { id }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    const task = await ctx.db.get(id);
+    if (!task || task.clerkId !== identity.subject) {
+      throw new Error("Task not found or access denied");
+    }
+
+    const relatedTables = [
+      "notebookTaskEntries",
+      "notebookTaskLinks",
+      "notebookTaskContacts",
+    ] as const;
+
+    for (const table of relatedTables) {
+      const rows = await ctx.db
+        .query(table)
+        .withIndex("by_task_id", (q) => q.eq("notebookTaskId", id))
+        .collect();
+      for (const row of rows) {
+        await ctx.db.delete(row._id);
+      }
+    }
+
+    await ctx.db.delete(id);
   },
 });

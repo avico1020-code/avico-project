@@ -33,6 +33,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# Cloudflare quick tunnel URL (local phone access)
+.tunnel-url
+tools/cloudflared.exe
+
 # vercel
 .vercel
 

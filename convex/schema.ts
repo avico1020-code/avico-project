@@ -80,11 +80,48 @@ export default defineSchema({
     name: v.string(),
     description: v.string(),
     status: v.optional(v.string()),
+    projectId: v.optional(v.id("projects")),
     clerkId: v.string(),
     createdAt: v.number(),
   })
     .index("by_clerk_id", ["clerkId"])
     .index("by_clerk_created", ["clerkId", "createdAt"]),
+
+  /** משימות/פעולות נוספות בתוך חלונית התיאור של משימת מחברת */
+  notebookTaskEntries: defineTable({
+    notebookTaskId: v.id("notebookTasks"),
+    text: v.string(),
+    completed: v.optional(v.boolean()),
+    /** אינדקסים של תתי־משימות (מופרדות ב־..) שסומנו כבוצעו */
+    completedSubtasks: v.optional(v.array(v.number())),
+    clerkId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_task_id", ["notebookTaskId"])
+    .index("by_task_created", ["notebookTaskId", "createdAt"]),
+
+  /** קישורים בחלונית התיאור של משימת מחברת */
+  notebookTaskLinks: defineTable({
+    notebookTaskId: v.id("notebookTasks"),
+    url: v.string(),
+    category: v.union(v.literal("עירייה"), v.literal("GIS"), v.literal("גוגל מפות")),
+    clerkId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_task_id", ["notebookTaskId"])
+    .index("by_task_created", ["notebookTaskId", "createdAt"]),
+
+  /** אנשי קשר בחלונית התיאור של משימת מחברת */
+  notebookTaskContacts: defineTable({
+    notebookTaskId: v.id("notebookTasks"),
+    name: v.string(),
+    phone: v.string(),
+    email: v.string(),
+    clerkId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_task_id", ["notebookTaskId"])
+    .index("by_task_created", ["notebookTaskId", "createdAt"]),
 
   users: defineTable({
     clerkId: v.string(),
