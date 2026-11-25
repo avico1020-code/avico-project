@@ -30,11 +30,11 @@ export const listByTask = query({
     const task = await ctx.db.get(notebookTaskId);
     if (!task || task.clerkId !== identity.subject) return [];
 
-    // מהישן לחדש
+    // מהחדש לישן
     return await ctx.db
       .query("notebookTaskEntries")
       .withIndex("by_task_created", (q) => q.eq("notebookTaskId", notebookTaskId))
-      .order("asc")
+      .order("desc")
       .collect();
   },
 });

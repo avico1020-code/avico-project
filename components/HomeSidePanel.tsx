@@ -132,7 +132,13 @@ export function HomeSidePanel() {
   const [savingLink, setSavingLink] = useState(false);
   const [contactsOpen, setContactsOpen] = useState(false);
   const [isAddingContact, setIsAddingContact] = useState(false);
-  const [editingContactId, setEditingContactId] = useState<Id<"notebookTaskContacts"> | null>(null);
+  const [isContactEditMode, setIsContactEditMode] = useState(false);
+  const [selectedContactIds, setSelectedContactIds] = useState<
+    Id<"notebookTaskContacts">[]
+  >([]);
+  const [editingContactId, setEditingContactId] = useState<Id<"notebookTaskContacts"> | null>(
+    null
+  );
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -363,6 +369,16 @@ export function HomeSidePanel() {
     setLinkCategory(null);
     setContactsOpen(false);
     setIsAddingContact(false);
+    setIsContactEditMode(false);
+    setSelectedContactIds([]);
+    setEditingContactId(null);
+    setContactName("");
+    setContactPhone("");
+    setContactEmail("");
+  };
+
+  const resetContactForm = () => {
+    setIsAddingContact(false);
     setEditingContactId(null);
     setContactName("");
     setContactPhone("");
@@ -370,6 +386,8 @@ export function HomeSidePanel() {
   };
 
   const handleStartAddContact = () => {
+    setIsContactEditMode(false);
+    setSelectedContactIds([]);
     setEditingContactId(null);
     setIsAddingContact(true);
     setContactName("");
@@ -377,12 +395,30 @@ export function HomeSidePanel() {
     setContactEmail("");
   };
 
-  const handleStartEditContact = (contact: {
-    _id: Id<"notebookTaskContacts">;
-    name: string;
-    phone: string;
-    email: string;
-  }) => {
+  const handleToggleContactEditMode = () => {
+    setIsAddingContact(false);
+    resetContactForm();
+    setIsContactEditMode((prev) => {
+      if (prev) {
+        setSelectedContactIds([]);
+        return false;
+      }
+      return true;
+    });
+  };
+
+  const handleToggleContactSelection = (contactId: Id<"notebookTaskContacts">) => {
+    setSelectedContactIds((prev) =>
+      prev.includes(contactId)
+        ? prev.filter((id) => id !== contactId)
+        : [...prev, contactId]
+    );
+  };
+
+  const handleStartSelectedContactEdit = () => {
+    if (selectedContactIds.length !== 1 || !taskContacts) return;
+    const contact = taskContacts.find((c) => c._id === selectedContactIds[0]);
+    if (!contact) return;
     setIsAddingContact(false);
     setEditingContactId(contact._id);
     setContactName(contact.name);
@@ -391,11 +427,7 @@ export function HomeSidePanel() {
   };
 
   const handleCancelAddContact = () => {
-    setIsAddingContact(false);
-    setEditingContactId(null);
-    setContactName("");
-    setContactPhone("");
-    setContactEmail("");
+    resetContactForm();
   };
 
   const handleSaveContact = async () => {
@@ -420,22 +452,31 @@ export function HomeSidePanel() {
           email: contactEmail.trim(),
         });
       }
-      setIsAddingContact(false);
-      setEditingContactId(null);
-      setContactName("");
-      setContactPhone("");
-      setContactEmail("");
+      resetContactForm();
+      setSelectedContactIds([]);
+      setIsContactEditMode(false);
     } finally {
       setSavingContact(false);
     }
   };
 
-  const handleDeleteContact = async (contactId: Id<"notebookTaskContacts">) => {
-    if (!window.confirm("האם למחוק את איש הקשר?")) return;
-    if (editingContactId === contactId) {
-      handleCancelAddContact();
+  const handleDeleteSelectedContacts = async () => {
+    if (selectedContactIds.length === 0) return;
+    const confirmMessage =
+      selectedContactIds.length === 1
+        ? "האם למחוק את איש הקשר?"
+        : `האם למחוק ${selectedContactIds.length} אנשי קשר?`;
+    if (!window.confirm(confirmMessage)) return;
+
+    const idsToDelete = [...selectedContactIds];
+    if (editingContactId && idsToDelete.includes(editingContactId)) {
+      resetContactForm();
     }
-    await removeTaskContact({ id: contactId });
+    for (const id of idsToDelete) {
+      await removeTaskContact({ id });
+    }
+    setSelectedContactIds([]);
+    setIsContactEditMode(false);
   };
 
   const handleStartAddLink = () => {
@@ -1170,7 +1211,14 @@ export function HomeSidePanel() {
               type="button"
               onClick={() => {
                 setIsAddingLink(false);
-                setContactsOpen((prev) => !prev);
+                setContactsOpen((prev) => {
+                  if (prev) {
+                    setIsContactEditMode(false);
+                    setSelectedContactIds([]);
+                    resetContactForm();
+                  }
+                  return !prev;
+                });
               }}
               className={`self-start rounded-2xl border-2 border-black text-sm font-medium px-3 py-1.5 transition-colors ${
                 contactsOpen ? "bg-black text-white" : "bg-transparent text-black hover:bg-black/5"
@@ -1202,13 +1250,25 @@ export function HomeSidePanel() {
                   </button>
                   <button
                     type="button"
+                    onClick={handleToggleContactEditMode}
+                    className={`w-8 h-8 rounded-full border-2 border-black flex items-center justify-center transition-colors ${
+                      isContactEditMode
+                        ? "bg-black text-white"
+                        : "bg-transparent text-black hover:bg-black/5"
+                    }`}
+                    aria-label="עריכת אנשי קשר"
+                    aria-pressed={isContactEditMode}
+                    title="עריכה"
+                  >
+                    <Pencil className="size-3.5" aria-hidden={true} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setContactsOpen(false);
-                      setIsAddingContact(false);
-                      setEditingContactId(null);
-                      setContactName("");
-                      setContactPhone("");
-                      setContactEmail("");
+                      setIsContactEditMode(false);
+                      setSelectedContactIds([]);
+                      resetContactForm();
                     }}
                     className="text-black/70 hover:text-black text-sm"
                     aria-label="סגור אנשי קשר"
@@ -1217,6 +1277,34 @@ export function HomeSidePanel() {
                   </button>
                 </div>
               </div>
+
+              {isContactEditMode &&
+                selectedContactIds.length > 0 &&
+                !editingContactId && (
+                  <div className="flex flex-row items-center justify-between gap-2 rounded-xl border border-black/20 bg-white/70 px-3 py-2">
+                    <span className="text-sm text-black/70">
+                      נבחרו {selectedContactIds.length}
+                    </span>
+                    <div className="flex flex-row items-center gap-2">
+                      {selectedContactIds.length === 1 && (
+                        <button
+                          type="button"
+                          onClick={handleStartSelectedContactEdit}
+                          className="rounded-2xl border-2 border-black bg-transparent text-black text-xs font-medium px-3 py-1 hover:bg-black/5"
+                        >
+                          ערוך
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteSelectedContacts()}
+                        className="rounded-2xl border-2 border-red-600 bg-transparent text-red-700 text-xs font-medium px-3 py-1 hover:bg-red-50"
+                      >
+                        מחק
+                      </button>
+                    </div>
+                  </div>
+                )}
 
               {(isAddingContact || editingContactId) && (
                 <div className="flex flex-col gap-2 rounded-xl border border-black/20 bg-white/80 px-3 py-2">
@@ -1299,13 +1387,49 @@ export function HomeSidePanel() {
                 <p className="text-sm text-black/60">אין אנשי קשר עדיין</p>
               ) : taskContacts.length > 0 ? (
                 <ul className="flex flex-col gap-3">
-                  {taskContacts.map((contact) =>
-                    editingContactId === contact._id ? null : (
+                  {taskContacts.map((contact) => {
+                    if (editingContactId === contact._id) return null;
+                    const isChecked = selectedContactIds.includes(contact._id);
+
+                    return (
                       <li
                         key={contact._id}
-                        className="flex flex-col gap-2 text-sm text-black border border-black/15 rounded-xl px-3 py-2"
+                        className={`flex flex-row items-start gap-2 text-sm text-black ${
+                          isContactEditMode && isChecked
+                            ? "rounded-xl border border-black bg-white px-3 py-2"
+                            : "border border-black/15 rounded-xl px-3 py-2"
+                        }`}
                       >
-                        <div className="flex flex-row items-center justify-between gap-2">
+                        {isContactEditMode && (
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleToggleContactSelection(contact._id)}
+                            className="size-4 shrink-0 mt-1 accent-black"
+                            aria-label={`בחר ${contact.name}`}
+                          />
+                        )}
+                        <div
+                          className={`flex-1 min-w-0 flex flex-col gap-2 text-right ${
+                            isContactEditMode ? "cursor-pointer" : ""
+                          }`}
+                          onClick={() => {
+                            if (isContactEditMode) {
+                              handleToggleContactSelection(contact._id);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (
+                              isContactEditMode &&
+                              (e.key === "Enter" || e.key === " ")
+                            ) {
+                              e.preventDefault();
+                              handleToggleContactSelection(contact._id);
+                            }
+                          }}
+                          role={isContactEditMode ? "button" : undefined}
+                          tabIndex={isContactEditMode ? 0 : undefined}
+                        >
                           <div className="flex flex-row items-center gap-1.5 font-semibold text-base min-w-0">
                             <User
                               className={filledIconClass}
@@ -1314,60 +1438,71 @@ export function HomeSidePanel() {
                             />
                             <span className="truncate">{contact.name}</span>
                           </div>
-                          <div className="flex flex-row items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditContact(contact)}
-                              className="text-black/70 hover:text-black text-xs font-medium px-2 py-1 rounded-md border border-black/20 hover:bg-black/5"
-                            >
-                              ערוך
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteContact(contact._id)}
-                              className="text-red-700 hover:text-red-900 text-xs font-medium px-2 py-1 rounded-md border border-red-200 hover:bg-red-50"
-                            >
-                              מחק
-                            </button>
+                          <div
+                            className="flex flex-row items-center justify-between gap-3 w-full"
+                            dir="rtl"
+                          >
+                            {contact.phone ? (
+                              isContactEditMode ? (
+                                <span className="flex flex-row items-center gap-1.5">
+                                  <Phone
+                                    className={phoneIconClass}
+                                    fill="currentColor"
+                                    aria-hidden={true}
+                                  />
+                                  {contact.phone}
+                                </span>
+                              ) : (
+                                <a
+                                  href={`tel:${contact.phone}`}
+                                  className="flex flex-row items-center gap-1.5 hover:underline"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <Phone
+                                    className={phoneIconClass}
+                                    fill="currentColor"
+                                    aria-hidden={true}
+                                  />
+                                  {contact.phone}
+                                </a>
+                              )
+                            ) : (
+                              <span />
+                            )}
+                            {contact.email ? (
+                              isContactEditMode ? (
+                                <span
+                                  className="flex flex-row items-center gap-1.5 break-all"
+                                  dir="ltr"
+                                >
+                                  <Mail
+                                    className={mailIconClass}
+                                    fill="currentColor"
+                                    aria-hidden={true}
+                                  />
+                                  {contact.email}
+                                </span>
+                              ) : (
+                                <a
+                                  href={`mailto:${contact.email}`}
+                                  className="flex flex-row items-center gap-1.5 hover:underline break-all"
+                                  dir="ltr"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <Mail
+                                    className={mailIconClass}
+                                    fill="currentColor"
+                                    aria-hidden={true}
+                                  />
+                                  {contact.email}
+                                </a>
+                              )
+                            ) : null}
                           </div>
                         </div>
-                        <div
-                          className="flex flex-row items-center justify-between gap-3 w-full"
-                          dir="rtl"
-                        >
-                          {contact.phone ? (
-                            <a
-                              href={`tel:${contact.phone}`}
-                              className="flex flex-row items-center gap-1.5 hover:underline"
-                            >
-                              <Phone
-                                className={phoneIconClass}
-                                fill="currentColor"
-                                aria-hidden={true}
-                              />
-                              {contact.phone}
-                            </a>
-                          ) : (
-                            <span />
-                          )}
-                          {contact.email ? (
-                            <a
-                              href={`mailto:${contact.email}`}
-                              className="flex flex-row items-center gap-1.5 hover:underline break-all"
-                              dir="ltr"
-                            >
-                              <Mail
-                                className={mailIconClass}
-                                fill="currentColor"
-                                aria-hidden={true}
-                              />
-                              {contact.email}
-                            </a>
-                          ) : null}
-                        </div>
                       </li>
-                    )
-                  )}
+                    );
+                  })}
                 </ul>
               ) : null}
             </div>
