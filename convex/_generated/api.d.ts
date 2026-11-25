@@ -9,6 +9,8 @@
  */
 
 import type * as arrangementChecklistAnswers from "../arrangementChecklistAnswers.js";
+import type * as generalContactDepartments from "../generalContactDepartments.js";
+import type * as generalContacts from "../generalContacts.js";
 import type * as notebookTaskContacts from "../notebookTaskContacts.js";
 import type * as notebookTaskEntries from "../notebookTaskEntries.js";
 import type * as notebookTaskLinks from "../notebookTaskLinks.js";
@@ -38,6 +40,8 @@ import type {
  */
 declare const fullApi: ApiFromModules<{
   arrangementChecklistAnswers: typeof arrangementChecklistAnswers;
+  generalContactDepartments: typeof generalContactDepartments;
+  generalContacts: typeof generalContacts;
   notebookTaskContacts: typeof notebookTaskContacts;
   notebookTaskEntries: typeof notebookTaskEntries;
   notebookTaskLinks: typeof notebookTaskLinks;

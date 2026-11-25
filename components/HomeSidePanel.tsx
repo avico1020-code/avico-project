@@ -21,7 +21,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 const cream = "#FFFDF7";
 const filledIconClass = "size-4 shrink-0 text-black fill-black stroke-black";
 const phoneIconClass = "size-4 shrink-0 text-green-600 fill-green-600 stroke-green-600";
-const mailIconClass = "size-4 shrink-0 text-gray-400 fill-gray-400 stroke-gray-400";
+const mailIconClass = "size-4 shrink-0 text-black stroke-black fill-none";
 
 const STATUS_OPTIONS = [
   "בשרטוט",
@@ -77,6 +77,7 @@ type TaskItem = {
   name: string;
   description: string;
   status?: string;
+  needsSiteOrganization?: boolean;
   projectId?: Id<"projects">;
 };
 
@@ -92,6 +93,7 @@ export function HomeSidePanel() {
   const removeTask = useMutation(api.notebookTasks.remove);
   const updateDescription = useMutation(api.notebookTasks.updateDescription);
   const updateStatus = useMutation(api.notebookTasks.updateStatus);
+  const setNeedsSiteOrganization = useMutation(api.notebookTasks.setNeedsSiteOrganization);
   const addTaskEntry = useMutation(api.notebookTaskEntries.add);
   const updateTaskEntry = useMutation(api.notebookTaskEntries.update);
   const setEntryCompleted = useMutation(api.notebookTaskEntries.setCompleted);
@@ -107,6 +109,8 @@ export function HomeSidePanel() {
   const [taskName, setTaskName] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const [siteOrgPromptTaskId, setSiteOrgPromptTaskId] = useState<Id<"notebookTasks"> | null>(null);
+  const [savingSiteOrg, setSavingSiteOrg] = useState(false);
   const [isListEditMode, setIsListEditMode] = useState(false);
   const [selectedListIds, setSelectedListIds] = useState<Id<"notebookTasks">[]>([]);
   const [editingListTaskId, setEditingListTaskId] = useState<Id<"notebookTasks"> | null>(null);
@@ -117,6 +121,7 @@ export function HomeSidePanel() {
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [editDraft, setEditDraft] = useState("");
+  const [editClearSiteOrg, setEditClearSiteOrg] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [isAddingEntry, setIsAddingEntry] = useState(false);
@@ -133,12 +138,8 @@ export function HomeSidePanel() {
   const [contactsOpen, setContactsOpen] = useState(false);
   const [isAddingContact, setIsAddingContact] = useState(false);
   const [isContactEditMode, setIsContactEditMode] = useState(false);
-  const [selectedContactIds, setSelectedContactIds] = useState<
-    Id<"notebookTaskContacts">[]
-  >([]);
-  const [editingContactId, setEditingContactId] = useState<Id<"notebookTaskContacts"> | null>(
-    null
-  );
+  const [selectedContactIds, setSelectedContactIds] = useState<Id<"notebookTaskContacts">[]>([]);
+  const [editingContactId, setEditingContactId] = useState<Id<"notebookTaskContacts"> | null>(null);
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -239,7 +240,8 @@ export function HomeSidePanel() {
       (fresh.description !== selectedTask.description ||
         fresh.status !== selectedTask.status ||
         fresh.name !== selectedTask.name ||
-        fresh.projectId !== selectedTask.projectId)
+        fresh.projectId !== selectedTask.projectId ||
+        fresh.needsSiteOrganization !== selectedTask.needsSiteOrganization)
     ) {
       setSelectedTask(fresh);
     }
@@ -303,6 +305,26 @@ export function HomeSidePanel() {
     }
   };
 
+  const handleSiteOrgAnswer = async (needsSiteOrg: boolean) => {
+    if (!siteOrgPromptTaskId) return;
+
+    if (!needsSiteOrg) {
+      setSiteOrgPromptTaskId(null);
+      return;
+    }
+
+    setSavingSiteOrg(true);
+    try {
+      await setNeedsSiteOrganization({
+        id: siteOrgPromptTaskId,
+        needsSiteOrganization: true,
+      });
+      setSiteOrgPromptTaskId(null);
+    } finally {
+      setSavingSiteOrg(false);
+    }
+  };
+
   const handleSelectTask = (task: TaskItem) => {
     setPopupOpen(false);
     setStatusesOverviewOpen(false);
@@ -329,12 +351,14 @@ export function HomeSidePanel() {
   const handleStartEdit = () => {
     if (!selectedTask) return;
     setEditDraft(selectedTask.description);
+    setEditClearSiteOrg(false);
     setIsEditingDescription(true);
   };
 
   const handleCancelEdit = () => {
     setIsEditingDescription(false);
     setEditDraft("");
+    setEditClearSiteOrg(false);
   };
 
   const handleSaveEdit = async () => {
@@ -348,9 +372,20 @@ export function HomeSidePanel() {
         id: selectedTask._id,
         description: trimmed,
       });
-      setSelectedTask({ ...selectedTask, description: trimmed });
+      if (editClearSiteOrg && selectedTask.needsSiteOrganization) {
+        await setNeedsSiteOrganization({
+          id: selectedTask._id,
+          needsSiteOrganization: false,
+        });
+      }
+      setSelectedTask({
+        ...selectedTask,
+        description: trimmed,
+        needsSiteOrganization: editClearSiteOrg ? false : selectedTask.needsSiteOrganization,
+      });
       setIsEditingDescription(false);
       setEditDraft("");
+      setEditClearSiteOrg(false);
     } finally {
       setSavingEdit(false);
     }
@@ -360,6 +395,7 @@ export function HomeSidePanel() {
     setSelectedTask(null);
     setIsEditingDescription(false);
     setEditDraft("");
+    setEditClearSiteOrg(false);
     setIsAddingEntry(false);
     setEntryDraft("");
     setEditingEntryId(null);
@@ -409,9 +445,7 @@ export function HomeSidePanel() {
 
   const handleToggleContactSelection = (contactId: Id<"notebookTaskContacts">) => {
     setSelectedContactIds((prev) =>
-      prev.includes(contactId)
-        ? prev.filter((id) => id !== contactId)
-        : [...prev, contactId]
+      prev.includes(contactId) ? prev.filter((id) => id !== contactId) : [...prev, contactId]
     );
   };
 
@@ -540,6 +574,7 @@ export function HomeSidePanel() {
       });
       setIsAddingEntry(false);
       setEntryDraft("");
+      setSiteOrgPromptTaskId(selectedTask._id);
     } finally {
       setSavingEntry(false);
     }
@@ -811,146 +846,165 @@ export function HomeSidePanel() {
             </div>
           )}
         </div>
-        <div className="flex flex-col gap-2 overflow-auto">
-          {!isAuthLoaded ? (
-            <p className="text-black/60 text-sm text-center py-2">טוען...</p>
-          ) : !isSignedIn ? (
-            <p className="text-black/60 text-sm text-center py-2">יש להתחבר כדי לראות את המחברת</p>
-          ) : tasks === undefined ? (
-            <p className="text-black/60 text-sm text-center py-2">טוען...</p>
-          ) : tasks.length === 0 ? (
-            <p className="text-black/60 text-sm text-center py-2">אין משימות עדיין</p>
-          ) : filteredTasks.length === 0 ? (
-            <p className="text-black/60 text-sm text-center py-2">לא נמצאו תוצאות לחיפוש</p>
-          ) : (
-            filteredTasks.map((task) => {
-              const isDetailSelected = selectedTask?._id === task._id;
-              const statusColor = getStatusColor(task.status);
-              const isChecked = selectedListIds.includes(task._id);
-              const isEditing = editingListTaskId === task._id;
+        <div className="flex flex-col gap-2 overflow-auto" dir="ltr">
+          <div className="flex flex-col gap-2" dir="rtl">
+            {!isAuthLoaded ? (
+              <p className="text-black/60 text-sm text-center py-2">טוען...</p>
+            ) : !isSignedIn ? (
+              <p className="text-black/60 text-sm text-center py-2">
+                יש להתחבר כדי לראות את המחברת
+              </p>
+            ) : tasks === undefined ? (
+              <p className="text-black/60 text-sm text-center py-2">טוען...</p>
+            ) : tasks.length === 0 ? (
+              <p className="text-black/60 text-sm text-center py-2">אין משימות עדיין</p>
+            ) : filteredTasks.length === 0 ? (
+              <p className="text-black/60 text-sm text-center py-2">לא נמצאו תוצאות לחיפוש</p>
+            ) : (
+              filteredTasks.map((task) => {
+                const isDetailSelected = selectedTask?._id === task._id;
+                const statusColor = getStatusColor(task.status);
+                const isChecked = selectedListIds.includes(task._id);
+                const isEditing = editingListTaskId === task._id;
 
-              if (isEditing) {
-                return (
-                  <div
-                    key={task._id}
-                    className="flex flex-col gap-2 rounded-xl border-2 border-black bg-white px-3 py-2"
-                    dir="rtl"
-                  >
-                    <input
-                      type="text"
-                      value={listEditName}
-                      onChange={(e) => setListEditName(e.target.value)}
-                      className="w-full rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm font-semibold text-black focus:outline-none focus:ring-2 focus:ring-black/20"
-                      aria-label="שם הפרויקט"
-                      autoFocus={true}
-                    />
-                    <textarea
-                      value={listEditDescription}
-                      onChange={(e) => setListEditDescription(e.target.value)}
-                      rows={2}
-                      className="w-full resize-y min-h-[2.5rem] rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-black/20"
-                      aria-label="תיאור הפרויקט"
-                    />
-                    <div className="flex flex-row justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={handleCancelListEdit}
-                        className="rounded-2xl border-2 border-black bg-transparent text-black text-xs font-medium px-3 py-1 hover:bg-black/5"
-                      >
-                        ביטול
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleSaveListEdit}
-                        disabled={
-                          savingListEdit || !listEditName.trim() || !listEditDescription.trim()
-                        }
-                        className="rounded-2xl border-2 border-black bg-black text-white text-xs font-medium px-3 py-1 hover:bg-black/90 disabled:opacity-60"
-                      >
-                        {savingListEdit ? "שומר..." : "שמור"}
-                      </button>
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <div key={task._id} className="flex flex-row items-center gap-2" dir="rtl">
-                  {isListEditMode && (
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => handleToggleListSelection(task._id)}
-                      className="size-4 shrink-0 accent-black"
-                      aria-label={`בחר ${task.name}`}
-                    />
-                  )}
-                  <div className="relative flex-1 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isListEditMode) {
-                          handleToggleListSelection(task._id);
-                          return;
-                        }
-                        handleSelectTask(task);
-                      }}
-                      onMouseEnter={(e) => {
-                        if (statusMenu || isListEditMode) return;
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        setHoveredTask({
-                          task,
-                          top: rect.top,
-                        });
-                      }}
-                      onMouseLeave={() => setHoveredTask(null)}
-                      className={`w-full rounded-xl border px-3 py-2 text-right transition-colors ${
-                        isListEditMode && isChecked
-                          ? "border-black bg-white"
-                          : isDetailSelected
-                            ? "border-black bg-white"
-                            : "border-black/30 bg-white/50 hover:bg-white/80"
-                      }`}
-                      aria-label={`משימה: ${task.name}`}
+                if (isEditing) {
+                  return (
+                    <div
+                      key={task._id}
+                      className="flex flex-col gap-2 rounded-xl border-2 border-black bg-white px-3 py-2"
+                      dir="rtl"
                     >
-                      <span className="text-black font-semibold text-sm truncate block">
-                        *{task.name}
-                      </span>
-                    </button>
-                    {!isListEditMode && openEntryTaskIdSet.has(task._id) && (
-                      <span
-                        className="pointer-events-none absolute top-1 left-1 z-10"
-                        title="יש משימות פתוחות"
-                        aria-label="יש משימות פתוחות בפרויקט זה"
+                      <input
+                        type="text"
+                        value={listEditName}
+                        onChange={(e) => setListEditName(e.target.value)}
+                        className="w-full rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm font-semibold text-black focus:outline-none focus:ring-2 focus:ring-black/20"
+                        aria-label="שם הפרויקט"
+                        autoFocus={true}
+                      />
+                      <textarea
+                        value={listEditDescription}
+                        onChange={(e) => setListEditDescription(e.target.value)}
+                        rows={2}
+                        className="w-full resize-y min-h-[2.5rem] rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-black/20"
+                        aria-label="תיאור הפרויקט"
+                      />
+                      <div className="flex flex-row justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={handleCancelListEdit}
+                          className="rounded-2xl border-2 border-black bg-transparent text-black text-xs font-medium px-3 py-1 hover:bg-black/5"
+                        >
+                          ביטול
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveListEdit()}
+                          disabled={
+                            savingListEdit || !listEditName.trim() || !listEditDescription.trim()
+                          }
+                          className="rounded-2xl border-2 border-black bg-black text-white text-xs font-medium px-3 py-1 hover:bg-black/90 disabled:opacity-60"
+                        >
+                          {savingListEdit ? "שומר..." : "שמור"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div key={task._id} className="flex flex-row items-center gap-2" dir="rtl">
+                    {isListEditMode && (
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => handleToggleListSelection(task._id)}
+                        className="size-4 shrink-0 accent-black"
+                        aria-label={`בחר ${task.name}`}
+                      />
+                    )}
+                    <div className="relative flex-1 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isListEditMode) {
+                            handleToggleListSelection(task._id);
+                            return;
+                          }
+                          handleSelectTask(task);
+                        }}
+                        onMouseEnter={(e) => {
+                          if (statusMenu || isListEditMode) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setHoveredTask({
+                            task,
+                            top: rect.top,
+                          });
+                        }}
+                        onMouseLeave={() => setHoveredTask(null)}
+                        className={`w-full rounded-xl border px-3 py-2 text-right transition-colors ${
+                          isListEditMode && isChecked
+                            ? "border-black"
+                            : isDetailSelected
+                              ? "border-black"
+                              : "border-black/30 hover:opacity-90"
+                        } ${
+                          task.needsSiteOrganization
+                            ? ""
+                            : isListEditMode && isChecked
+                              ? "bg-white"
+                              : isDetailSelected
+                                ? "bg-white"
+                                : "bg-white/50 hover:bg-white/80"
+                        }`}
+                        style={
+                          task.needsSiteOrganization ? { backgroundColor: "#FCBAAC" } : undefined
+                        }
+                        aria-label={
+                          task.needsSiteOrganization
+                            ? `משימה: ${task.name}, נדרש ארגון אתר`
+                            : `משימה: ${task.name}`
+                        }
                       >
-                        <TriangleAlert
-                          className="size-4 fill-amber-400 text-amber-600"
-                          aria-hidden={true}
-                        />
-                      </span>
+                        <span className="text-black font-semibold text-sm truncate block">
+                          *{task.name}
+                        </span>
+                      </button>
+                      {!isListEditMode && openEntryTaskIdSet.has(task._id) && (
+                        <span
+                          className="pointer-events-none absolute top-1 left-1 z-10"
+                          title="יש משימות פתוחות"
+                          aria-label="יש משימות פתוחות בפרויקט זה"
+                        >
+                          <TriangleAlert
+                            className="size-4 fill-amber-400 text-amber-600"
+                            aria-hidden={true}
+                          />
+                        </span>
+                      )}
+                    </div>
+                    {!isListEditMode && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleStatusMenu(e, task._id)}
+                        className="shrink-0 w-4 h-4 rounded-full border border-black/20 hover:opacity-80 transition-opacity"
+                        style={{
+                          backgroundColor: statusColor ?? "transparent",
+                        }}
+                        aria-label={
+                          task.status
+                            ? `סטטוס: ${task.status}. לחץ לשינוי`
+                            : `בחר סטטוס למשימה ${task.name}`
+                        }
+                        aria-expanded={statusMenu?.taskId === task._id}
+                        title={task.status ?? "בחר סטטוס"}
+                      />
                     )}
                   </div>
-                  {!isListEditMode && (
-                    <button
-                      type="button"
-                      onClick={(e) => handleToggleStatusMenu(e, task._id)}
-                      className="shrink-0 w-4 h-4 rounded-full border border-black/20 hover:opacity-80 transition-opacity"
-                      style={{
-                        backgroundColor: statusColor ?? "transparent",
-                      }}
-                      aria-label={
-                        task.status
-                          ? `סטטוס: ${task.status}. לחץ לשינוי`
-                          : `בחר סטטוס למשימה ${task.name}`
-                      }
-                      aria-expanded={statusMenu?.taskId === task._id}
-                      title={task.status ?? "בחר סטטוס"}
-                    />
-                  )}
-                </div>
-              );
-            })
-          )}
+                );
+              })
+            )}
+          </div>
         </div>
       </aside>
 
@@ -1278,33 +1332,29 @@ export function HomeSidePanel() {
                 </div>
               </div>
 
-              {isContactEditMode &&
-                selectedContactIds.length > 0 &&
-                !editingContactId && (
-                  <div className="flex flex-row items-center justify-between gap-2 rounded-xl border border-black/20 bg-white/70 px-3 py-2">
-                    <span className="text-sm text-black/70">
-                      נבחרו {selectedContactIds.length}
-                    </span>
-                    <div className="flex flex-row items-center gap-2">
-                      {selectedContactIds.length === 1 && (
-                        <button
-                          type="button"
-                          onClick={handleStartSelectedContactEdit}
-                          className="rounded-2xl border-2 border-black bg-transparent text-black text-xs font-medium px-3 py-1 hover:bg-black/5"
-                        >
-                          ערוך
-                        </button>
-                      )}
+              {isContactEditMode && selectedContactIds.length > 0 && !editingContactId && (
+                <div className="flex flex-row items-center justify-between gap-2 rounded-xl border border-black/20 bg-white/70 px-3 py-2">
+                  <span className="text-sm text-black/70">נבחרו {selectedContactIds.length}</span>
+                  <div className="flex flex-row items-center gap-2">
+                    {selectedContactIds.length === 1 && (
                       <button
                         type="button"
-                        onClick={() => void handleDeleteSelectedContacts()}
-                        className="rounded-2xl border-2 border-red-600 bg-transparent text-red-700 text-xs font-medium px-3 py-1 hover:bg-red-50"
+                        onClick={handleStartSelectedContactEdit}
+                        className="rounded-2xl border-2 border-black bg-transparent text-black text-xs font-medium px-3 py-1 hover:bg-black/5"
                       >
-                        מחק
+                        ערוך
                       </button>
-                    </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteSelectedContacts()}
+                      className="rounded-2xl border-2 border-red-600 bg-transparent text-red-700 text-xs font-medium px-3 py-1 hover:bg-red-50"
+                    >
+                      מחק
+                    </button>
                   </div>
-                )}
+                </div>
+              )}
 
               {(isAddingContact || editingContactId) && (
                 <div className="flex flex-col gap-2 rounded-xl border border-black/20 bg-white/80 px-3 py-2">
@@ -1346,7 +1396,7 @@ export function HomeSidePanel() {
                       className="flex flex-row items-center gap-1.5 min-w-[7rem] flex-1 justify-end"
                       dir="ltr"
                     >
-                      <Mail className={mailIconClass} fill="currentColor" aria-hidden={true} />
+                      <Mail className={mailIconClass} aria-hidden={true} />
                       <label className="sr-only" htmlFor="notebook-contact-email">
                         מייל
                       </label>
@@ -1419,10 +1469,7 @@ export function HomeSidePanel() {
                             }
                           }}
                           onKeyDown={(e) => {
-                            if (
-                              isContactEditMode &&
-                              (e.key === "Enter" || e.key === " ")
-                            ) {
+                            if (isContactEditMode && (e.key === "Enter" || e.key === " ")) {
                               e.preventDefault();
                               handleToggleContactSelection(contact._id);
                             }
@@ -1475,11 +1522,7 @@ export function HomeSidePanel() {
                                   className="flex flex-row items-center gap-1.5 break-all"
                                   dir="ltr"
                                 >
-                                  <Mail
-                                    className={mailIconClass}
-                                    fill="currentColor"
-                                    aria-hidden={true}
-                                  />
+                                  <Mail className={mailIconClass} aria-hidden={true} />
                                   {contact.email}
                                 </span>
                               ) : (
@@ -1489,11 +1532,7 @@ export function HomeSidePanel() {
                                   dir="ltr"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <Mail
-                                    className={mailIconClass}
-                                    fill="currentColor"
-                                    aria-hidden={true}
-                                  />
+                                  <Mail className={mailIconClass} aria-hidden={true} />
                                   {contact.email}
                                 </a>
                               )
@@ -1590,6 +1629,17 @@ export function HomeSidePanel() {
                   className="w-full resize-y min-h-[4rem] rounded-xl border border-black/20 bg-white px-3 py-2 text-black text-sm placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
                   autoFocus={true}
                 />
+                {selectedTask.needsSiteOrganization && (
+                  <label className="inline-flex items-center gap-2 text-sm text-black cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editClearSiteOrg}
+                      onChange={(e) => setEditClearSiteOrg(e.target.checked)}
+                      className="size-4 accent-black"
+                    />
+                    הסר רקע ארגון אתר
+                  </label>
+                )}
                 <div className="flex flex-row justify-end gap-2">
                   <button
                     type="button"
@@ -1600,7 +1650,7 @@ export function HomeSidePanel() {
                   </button>
                   <button
                     type="button"
-                    onClick={handleSaveEdit}
+                    onClick={() => void handleSaveEdit()}
                     disabled={savingEdit || !editDraft.trim()}
                     className="rounded-2xl border-2 border-black bg-black text-white text-sm font-medium px-4 py-1.5 hover:bg-black/90 disabled:opacity-60"
                   >
@@ -1763,6 +1813,44 @@ export function HomeSidePanel() {
                 </ul>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {siteOrgPromptTaskId && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
+          role="presentation"
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border-2 border-black bg-white p-5 flex flex-col gap-5 shadow-lg"
+            style={{ backgroundColor: cream }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="site-org-prompt-title"
+            dir="rtl"
+          >
+            <h3 id="site-org-prompt-title" className="text-xl font-semibold text-black text-center">
+              האם נדרש ארגון אתר
+            </h3>
+            <div className="flex flex-row justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => void handleSiteOrgAnswer(true)}
+                disabled={savingSiteOrg}
+                className="rounded-2xl border-2 border-black bg-black text-white text-sm font-medium px-6 py-2 hover:bg-black/90 disabled:opacity-60"
+              >
+                כן
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSiteOrgAnswer(false)}
+                disabled={savingSiteOrg}
+                className="rounded-2xl border-2 border-black bg-transparent text-black text-sm font-medium px-6 py-2 hover:bg-black/5 disabled:opacity-60"
+              >
+                לא
+              </button>
+            </div>
           </div>
         </div>
       )}

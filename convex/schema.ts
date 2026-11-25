@@ -80,6 +80,8 @@ export default defineSchema({
     name: v.string(),
     description: v.string(),
     status: v.optional(v.string()),
+    /** רקע #FCBAAC – נדרש ארגון אתר */
+    needsSiteOrganization: v.optional(v.boolean()),
     projectId: v.optional(v.id("projects")),
     clerkId: v.string(),
     createdAt: v.number(),
@@ -122,6 +124,29 @@ export default defineSchema({
   })
     .index("by_task_id", ["notebookTaskId"])
     .index("by_task_created", ["notebookTaskId", "createdAt"]),
+
+  /** מחלקות לאנשי קשר כלליים (שם חופשי שהמשתמש בוחר) */
+  generalContactDepartments: defineTable({
+    name: v.string(),
+    clerkId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_clerk_id", ["clerkId"])
+    .index("by_clerk_created", ["clerkId", "createdAt"]),
+
+  /** אנשי קשר כלליים בתוך מחלקה — לא קשורים לפרויקט ספציפי */
+  generalContacts: defineTable({
+    departmentId: v.id("generalContactDepartments"),
+    name: v.string(),
+    phone: v.string(),
+    email: v.string(),
+    notes: v.optional(v.string()),
+    clerkId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_clerk_id", ["clerkId"])
+    .index("by_department_id", ["departmentId"])
+    .index("by_department_created", ["departmentId", "createdAt"]),
 
   users: defineTable({
     clerkId: v.string(),

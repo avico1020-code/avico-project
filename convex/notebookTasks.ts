@@ -131,6 +131,24 @@ export const updateStatus = mutation({
   },
 });
 
+export const setNeedsSiteOrganization = mutation({
+  args: {
+    id: v.id("notebookTasks"),
+    needsSiteOrganization: v.boolean(),
+  },
+  handler: async (ctx, { id, needsSiteOrganization }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    const task = await ctx.db.get(id);
+    if (!task || task.clerkId !== identity.subject) {
+      throw new Error("Task not found or access denied");
+    }
+
+    await ctx.db.patch(id, { needsSiteOrganization });
+  },
+});
+
 export const update = mutation({
   args: {
     id: v.id("notebookTasks"),
