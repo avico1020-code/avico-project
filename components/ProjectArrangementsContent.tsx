@@ -147,6 +147,7 @@ function ArrangementNotesPanel({
   const [notes, setNotes] = useState(initialNotes);
   const [isEditMode, setIsEditMode] = useState(true);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset notes when switching arrangement
   useEffect(() => {
     setNotes(initialNotes);
   }, [arrangementId, initialNotes]);
@@ -225,6 +226,7 @@ function ArrangementChecklist({
   const [localValues, setLocalValues] = useState<Record<string, string>>({});
   const [copying, setCopying] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset local answers when switching arrangement
   useEffect(() => {
     setLocalValues({});
   }, [arrangementId]);
@@ -377,21 +379,14 @@ export function ProjectArrangementsContent({ projectId }: ProjectArrangementsCon
             {arrangements.map((arr) => (
               <div key={arr._id} className="group relative shrink-0">
                 {/* כפתור ההסדר – טקסט ממורכז, רוחב לפי התוכן */}
-                <div
-                  role="button"
-                  tabIndex={0}
+                <button
+                  type="button"
                   onClick={() => setSelectedArrangementId(arr._id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedArrangementId(arr._id);
-                    }
-                  }}
-                  className="rounded-2xl border-2 border-black bg-transparent text-black font-medium px-4 py-2.5 hover:bg-black/5 transition-colors cursor-pointer inline-flex justify-center items-center text-center min-w-0"
+                  className="rounded-2xl border-2 border-black bg-transparent text-black font-medium px-4 py-2.5 hover:bg-black/5 transition-colors inline-flex justify-center items-center text-center min-w-0"
                   aria-label={`${arr.label ?? arr.type}, לחץ לצפייה בתוכן`}
                 >
                   <span>{arr.label ?? arr.type}</span>
-                </div>
+                </button>
 
                 {/* כפתורי עריכה ומחיקה – מופיעים רק במצב עריכת הסדרים */}
                 <div

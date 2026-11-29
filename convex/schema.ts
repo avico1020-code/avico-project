@@ -80,8 +80,10 @@ export default defineSchema({
     name: v.string(),
     description: v.string(),
     status: v.optional(v.string()),
-    /** רקע #FCBAAC – נדרש ארגון אתר */
+    /** רקע #FCBAAC – נדרש ארגון אתר (מתבטל רק בעריכת הפרויקט) */
     needsSiteOrganization: v.optional(v.boolean()),
+    /** שדה ישן לתאימות לאחור – לא בשימוש יותר */
+    siteOrganizationEntryId: v.optional(v.id("notebookTaskEntries")),
     projectId: v.optional(v.id("projects")),
     clerkId: v.string(),
     createdAt: v.number(),
@@ -147,6 +149,29 @@ export default defineSchema({
     .index("by_clerk_id", ["clerkId"])
     .index("by_department_id", ["departmentId"])
     .index("by_department_created", ["departmentId", "createdAt"]),
+
+  /** פרטי מהנדסים */
+  engineers: defineTable({
+    name: v.string(),
+    email: v.string(),
+    idNumber: v.string(),
+    phone: v.string(),
+    licenseNumber: v.string(),
+    clerkId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_clerk_id", ["clerkId"])
+    .index("by_clerk_created", ["clerkId", "createdAt"]),
+
+  /** פתקים ליד חלונית המחברת */
+  stickyNotes: defineTable({
+    text: v.string(),
+    completed: v.optional(v.boolean()),
+    clerkId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_clerk_id", ["clerkId"])
+    .index("by_clerk_created", ["clerkId", "createdAt"]),
 
   users: defineTable({
     clerkId: v.string(),

@@ -128,7 +128,8 @@ export function OpenProjectsPanel() {
                       {latestStatus.status}
                     </span>
                   )}
-                  <span
+                  <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       removeOpen(project._id as Id<"projects">);
@@ -136,11 +137,11 @@ export function OpenProjectsPanel() {
                         setSelectedProjectId(null);
                       }
                     }}
-                    className="text-black/70 hover:text-black text-xs shrink-0 cursor-pointer"
+                    className="text-black/70 hover:text-black text-xs shrink-0"
                     aria-label="הסר מפרויקטים פתוחים"
                   >
                     ✕
-                  </span>
+                  </button>
                 </button>
               );
             })
@@ -150,7 +151,7 @@ export function OpenProjectsPanel() {
 
       {/* חלונית פופ-אפ משמאל לחלונית פרויקטים פתוחים – סטטוס ויומן סטטוסים */}
       {selectedProject && (
-        <div
+        <aside
           className="fixed top-[10.5rem] bottom-4 rounded-2xl border-2 border-black p-5 flex flex-col w-[28vw] min-w-[220px] max-w-[420px] bg-white/95"
           style={{ right: "calc(2 * min(30vw, 380px) + 3.5rem)" }}
           aria-label={`פופ-אפ עבור הפרויקט ${selectedProject.name}`}
@@ -333,7 +334,7 @@ export function OpenProjectsPanel() {
               </p>
             )}
           </div>
-        </div>
+        </aside>
       )}
     </>
   );

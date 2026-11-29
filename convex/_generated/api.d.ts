@@ -9,6 +9,7 @@
  */
 
 import type * as arrangementChecklistAnswers from "../arrangementChecklistAnswers.js";
+import type * as engineers from "../engineers.js";
 import type * as generalContactDepartments from "../generalContactDepartments.js";
 import type * as generalContacts from "../generalContacts.js";
 import type * as notebookTaskContacts from "../notebookTaskContacts.js";
@@ -22,6 +23,7 @@ import type * as projectLinks from "../projectLinks.js";
 import type * as projectOpenProjects from "../projectOpenProjects.js";
 import type * as projectStatus from "../projectStatus.js";
 import type * as projects from "../projects.js";
+import type * as stickyNotes from "../stickyNotes.js";
 import type * as users from "../users.js";
 
 import type {
@@ -40,6 +42,7 @@ import type {
  */
 declare const fullApi: ApiFromModules<{
   arrangementChecklistAnswers: typeof arrangementChecklistAnswers;
+  engineers: typeof engineers;
   generalContactDepartments: typeof generalContactDepartments;
   generalContacts: typeof generalContacts;
   notebookTaskContacts: typeof notebookTaskContacts;
@@ -53,6 +56,7 @@ declare const fullApi: ApiFromModules<{
   projectOpenProjects: typeof projectOpenProjects;
   projectStatus: typeof projectStatus;
   projects: typeof projects;
+  stickyNotes: typeof stickyNotes;
   users: typeof users;
 }>;
 declare const fullApiWithMounts: typeof fullApi;

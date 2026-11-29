@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { Mail, Phone, User } from "lucide-react";
 import { useState } from "react";
 import { AddContactModal } from "@/components/AddContactModal";
+import { CopyEmailButton } from "@/components/CopyEmailButton";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -56,6 +57,7 @@ export function ProjectContactsContent({ projectId }: ProjectContactsContentProp
                 <span className="flex flex-row items-center gap-1.5">
                   <Mail className="w-4 h-4" aria-hidden={true} />
                   <span>{contact.email}</span>
+                  <CopyEmailButton email={contact.email} />
                 </span>
               )}
               <div className="flex flex-row gap-2 ml-auto">

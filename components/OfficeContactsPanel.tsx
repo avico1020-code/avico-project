@@ -2,8 +2,18 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
-import { ChevronDown, ChevronLeft, Mail, Pencil, Phone, User } from "lucide-react";
+import {
+  BadgeCheck,
+  ChevronDown,
+  ChevronLeft,
+  IdCard,
+  Mail,
+  Pencil,
+  Phone,
+  User,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { CopyEmailButton } from "@/components/CopyEmailButton";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -156,7 +166,6 @@ function DepartmentContacts({
               placeholder="שם"
               className="w-full min-w-0 rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm font-semibold text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
               aria-label="שם איש קשר"
-              autoFocus={true}
             />
           </div>
           <div className="flex flex-row items-center gap-1.5">
@@ -276,14 +285,16 @@ function DepartmentContacts({
                           <span className="text-xs text-black/40">אין טלפון</span>
                         )}
                         {contact.email ? (
-                          <a
-                            href={`mailto:${contact.email}`}
-                            className="flex flex-row items-center gap-1.5 hover:underline break-all"
-                            dir="ltr"
-                          >
-                            <Mail className={mailIconClass} aria-hidden={true} />
-                            {contact.email}
-                          </a>
+                          <span className="flex flex-row items-center gap-1.5 min-w-0" dir="ltr">
+                            <a
+                              href={`mailto:${contact.email}`}
+                              className="flex flex-row items-center gap-1.5 hover:underline break-all min-w-0"
+                            >
+                              <Mail className={mailIconClass} aria-hidden={true} />
+                              {contact.email}
+                            </a>
+                            <CopyEmailButton email={contact.email} />
+                          </span>
                         ) : (
                           <span className="text-xs text-black/40">אין מייל</span>
                         )}
@@ -335,6 +346,50 @@ export function OfficeContactsPanel() {
   const [editingContactId, setEditingContactId] = useState<Id<"generalContacts"> | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [mapOpen, setMapOpen] = useState(false);
+  const [engineerDetailsOpen, setEngineerDetailsOpen] = useState(false);
+  const [isAddingEngineer, setIsAddingEngineer] = useState(false);
+  const [engineerName, setEngineerName] = useState("");
+  const [engineerEmail, setEngineerEmail] = useState("");
+  const [engineerIdNumber, setEngineerIdNumber] = useState("");
+  const [engineerPhone, setEngineerPhone] = useState("");
+  const [engineerLicenseNumber, setEngineerLicenseNumber] = useState("");
+  const [savingEngineer, setSavingEngineer] = useState(false);
+
+  const engineers = useQuery(api.engineers.listForUser, isSignedIn ? {} : "skip");
+  const addEngineer = useMutation(api.engineers.add);
+
+  const resetEngineerForm = () => {
+    setIsAddingEngineer(false);
+    setEngineerName("");
+    setEngineerEmail("");
+    setEngineerIdNumber("");
+    setEngineerPhone("");
+    setEngineerLicenseNumber("");
+  };
+
+  const closeEngineerDetails = () => {
+    setEngineerDetailsOpen(false);
+    resetEngineerForm();
+  };
+
+  const handleSaveEngineer = async () => {
+    const trimmedName = engineerName.trim();
+    if (!trimmedName) return;
+
+    setSavingEngineer(true);
+    try {
+      await addEngineer({
+        name: trimmedName,
+        email: engineerEmail.trim(),
+        idNumber: engineerIdNumber.trim(),
+        phone: engineerPhone.trim(),
+        licenseNumber: engineerLicenseNumber.trim(),
+      });
+      resetEngineerForm();
+    } finally {
+      setSavingEngineer(false);
+    }
+  };
 
   const closePanel = () => {
     setPanelOpen(false);
@@ -447,7 +502,14 @@ export function OfficeContactsPanel() {
       <div className="fixed left-4 top-[10.5rem] z-30 flex flex-col gap-3">
         <button
           type="button"
-          onClick={() => setPanelOpen((prev) => !prev)}
+          onClick={() => {
+            if (panelOpen) {
+              closePanel();
+            } else {
+              closeEngineerDetails();
+              setPanelOpen(true);
+            }
+          }}
           className={`${squareSideButtonClass} ${
             panelOpen ? "bg-black text-white hover:bg-black/90" : ""
           }`}
@@ -473,20 +535,43 @@ export function OfficeContactsPanel() {
           <br />
           גושים
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (engineerDetailsOpen) {
+              closeEngineerDetails();
+            } else {
+              closePanel();
+              setEngineerDetailsOpen(true);
+            }
+          }}
+          className={`${squareSideButtonClass} ${
+            engineerDetailsOpen ? "bg-black text-white hover:bg-black/90" : ""
+          }`}
+          style={engineerDetailsOpen ? undefined : { backgroundColor: cream }}
+          aria-label="פרטי מהנדס"
+          aria-expanded={engineerDetailsOpen}
+          aria-pressed={engineerDetailsOpen}
+        >
+          פרטי
+          <br />
+          מהנדס
+        </button>
       </div>
 
       {mapOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6"
-          role="presentation"
-          onClick={() => setMapOpen(false)}
-        >
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-6">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/40"
+            aria-label="סגור מפת גושים"
+            onClick={() => setMapOpen(false)}
+          />
           <div
-            className="max-h-[90vh] max-w-[min(90vw,720px)] rounded-2xl border-2 border-black bg-white p-3 shadow-lg"
+            className="relative max-h-[90vh] max-w-[min(90vw,720px)] rounded-2xl border-2 border-black bg-white p-3 shadow-lg"
             role="dialog"
             aria-modal="true"
             aria-label="מפת גושים"
-            onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
               if (e.key === "Escape") setMapOpen(false);
             }}
@@ -498,6 +583,157 @@ export function OfficeContactsPanel() {
             />
           </div>
         </div>
+      )}
+
+      {engineerDetailsOpen && (
+        <aside
+          className="fixed top-[10.5rem] bottom-4 z-20 w-[30vw] min-w-[240px] max-w-[380px] rounded-2xl border-2 border-black p-5 flex flex-col overflow-hidden shadow-lg"
+          style={{ backgroundColor: cream, left: "calc(1rem + 6rem + 0.75rem)" }}
+          aria-label="פרטי מהנדס"
+          dir="rtl"
+        >
+          <div className="mb-3 flex flex-col gap-2 shrink-0">
+            <div className="flex flex-row items-center justify-between gap-2">
+              <h2 className="text-xl font-semibold text-black">פרטי מהנדס</h2>
+              <div className="flex flex-row items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetEngineerForm();
+                    setIsAddingEngineer(true);
+                  }}
+                  className="rounded-2xl border-2 border-black bg-transparent text-black text-xs font-medium px-3 py-1.5 hover:bg-black/5"
+                >
+                  הוסף מהנדס
+                </button>
+                <button
+                  type="button"
+                  onClick={closeEngineerDetails}
+                  className="text-black/70 hover:text-black text-sm"
+                  aria-label="סגור"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {isAddingEngineer && (
+              <div className="flex flex-col gap-2 rounded-xl border border-black/20 bg-white px-3 py-2">
+                <p className="text-sm font-medium text-black">מהנדס חדש</p>
+                <input
+                  type="text"
+                  value={engineerName}
+                  onChange={(e) => setEngineerName(e.target.value)}
+                  placeholder="שם"
+                  className="w-full rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
+                  aria-label="שם"
+                />
+                <input
+                  type="email"
+                  value={engineerEmail}
+                  onChange={(e) => setEngineerEmail(e.target.value)}
+                  placeholder="מייל"
+                  className="w-full rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
+                  aria-label="מייל"
+                  dir="ltr"
+                />
+                <input
+                  type="text"
+                  value={engineerIdNumber}
+                  onChange={(e) => setEngineerIdNumber(e.target.value)}
+                  placeholder='ת"ז'
+                  className="w-full rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
+                  aria-label='ת"ז'
+                  dir="ltr"
+                />
+                <input
+                  type="tel"
+                  value={engineerPhone}
+                  onChange={(e) => setEngineerPhone(e.target.value)}
+                  placeholder="טלפון"
+                  className="w-full rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
+                  aria-label="טלפון"
+                  dir="ltr"
+                />
+                <input
+                  type="text"
+                  value={engineerLicenseNumber}
+                  onChange={(e) => setEngineerLicenseNumber(e.target.value)}
+                  placeholder="מספר רישוי"
+                  className="w-full rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
+                  aria-label="מספר רישוי"
+                  dir="ltr"
+                />
+                <div className="flex flex-row justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={resetEngineerForm}
+                    className="rounded-2xl border-2 border-black bg-transparent text-black text-xs font-medium px-3 py-1 hover:bg-black/5"
+                  >
+                    ביטול
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveEngineer()}
+                    disabled={savingEngineer || !engineerName.trim()}
+                    className="rounded-2xl border-2 border-black bg-black text-white text-xs font-medium px-3 py-1 hover:bg-black/90 disabled:opacity-60"
+                  >
+                    {savingEngineer ? "שומר..." : "שמור"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1 overflow-y-auto">
+            {!isAuthLoaded || (isSignedIn && engineers === undefined) ? (
+              <p className="text-sm text-black/50">טוען...</p>
+            ) : !isSignedIn ? (
+              <p className="text-sm text-black/50">יש להתחבר כדי לראות פרטי מהנדס</p>
+            ) : (engineers ?? []).length === 0 && !isAddingEngineer ? (
+              <p className="text-sm text-black/50">אין מהנדסים עדיין</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {(engineers ?? []).map((engineer) => (
+                  <li
+                    key={engineer._id}
+                    className="flex flex-col gap-1.5 rounded-xl border border-black/20 bg-white px-3 py-2 text-right"
+                  >
+                    <p className="flex flex-row items-center gap-1.5 text-sm font-semibold text-black">
+                      <User className={filledIconClass} fill="currentColor" aria-hidden={true} />
+                      {engineer.name}
+                    </p>
+                    {engineer.email ? (
+                      <p className="flex flex-row items-center gap-1.5 text-sm font-semibold text-black">
+                        <Mail className={mailIconClass} aria-hidden={true} />
+                        <span dir="ltr">{engineer.email}</span>
+                        <CopyEmailButton email={engineer.email} />
+                      </p>
+                    ) : null}
+                    {engineer.phone ? (
+                      <p className="flex flex-row items-center gap-1.5 text-sm font-semibold text-black">
+                        <Phone className={phoneIconClass} fill="currentColor" aria-hidden={true} />
+                        <span dir="ltr">{engineer.phone}</span>
+                      </p>
+                    ) : null}
+                    {engineer.idNumber ? (
+                      <p className="flex flex-row items-center gap-1.5 text-sm font-semibold text-black">
+                        <IdCard className={filledIconClass} aria-hidden={true} />
+                        <span dir="ltr">{engineer.idNumber}</span>
+                      </p>
+                    ) : null}
+                    {engineer.licenseNumber ? (
+                      <p className="flex flex-row items-center gap-1.5 text-sm font-semibold text-black">
+                        <BadgeCheck className={filledIconClass} aria-hidden={true} />
+                        <span dir="ltr">{engineer.licenseNumber}</span>
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </aside>
       )}
 
       {panelOpen && (
@@ -597,7 +833,6 @@ export function OfficeContactsPanel() {
                   onChange={(e) => setDepartmentName(e.target.value)}
                   placeholder="לדוגמה: עירייה, משרד, ספקים..."
                   className="w-full rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
-                  autoFocus={true}
                 />
                 <div className="flex flex-row justify-end gap-2">
                   <button
@@ -632,7 +867,7 @@ export function OfficeContactsPanel() {
                 <p className="text-sm text-black/60 text-center py-2">
                   יש להתחבר כדי לראות אנשי קשר
                 </p>
-              ) : departments.length === 0 && !isAddingDepartment ? (
+              ) : (departments ?? []).length === 0 && !isAddingDepartment ? (
                 <p className="text-sm text-black/60 text-center py-2">
                   אין מחלקות עדיין — לחץ על &quot;מחלקה חדשה&quot;
                 </p>
