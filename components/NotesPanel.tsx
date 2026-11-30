@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
@@ -12,7 +12,8 @@ const noteYellow = "#FEF08A";
 
 export function NotesPanel() {
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
-  const notes = useQuery(api.stickyNotes.listForUser, isSignedIn ? {} : "skip");
+  const { isAuthenticated, isLoading: isConvexAuthLoading } = useConvexAuth();
+  const notes = useQuery(api.stickyNotes.listForUser, isAuthenticated ? {} : "skip");
   const addNote = useMutation(api.stickyNotes.add);
   const updateNote = useMutation(api.stickyNotes.update);
   const setNoteCompleted = useMutation(api.stickyNotes.setCompleted);
@@ -148,10 +149,12 @@ export function NotesPanel() {
           </div>
         )}
 
-        {!isAuthLoaded || (isSignedIn && notes === undefined) ? (
+        {!isAuthLoaded || isConvexAuthLoading ? (
           <p className="text-black/60 text-sm text-center py-2">טוען...</p>
-        ) : !isSignedIn ? (
+        ) : !isSignedIn || !isAuthenticated ? (
           <p className="text-black/60 text-sm text-center py-2">יש להתחבר כדי לראות פתקים</p>
+        ) : notes === undefined ? (
+          <p className="text-black/60 text-sm text-center py-2">טוען...</p>
         ) : (notes ?? []).length === 0 && !isAdding ? (
           <p className="text-black/60 text-sm text-center py-2">אין פתקים עדיין</p>
         ) : (

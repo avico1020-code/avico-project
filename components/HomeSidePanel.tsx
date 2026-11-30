@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
   Building2,
   Globe,
@@ -16,6 +16,7 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import { type MouseEvent, useEffect, useMemo, useState } from "react";
 import { CopyEmailButton } from "@/components/CopyEmailButton";
+import { useNotebookFocus } from "@/components/NotebookFocusContext";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -84,10 +85,12 @@ type TaskItem = {
 
 export function HomeSidePanel() {
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
-  const tasks = useQuery(api.notebookTasks.listForUser, isSignedIn ? {} : "skip");
+  const { isAuthenticated, isLoading: isConvexAuthLoading } = useConvexAuth();
+  const { focusTaskId, clearFocus } = useNotebookFocus();
+  const tasks = useQuery(api.notebookTasks.listForUser, isAuthenticated ? {} : "skip");
   const openEntryTaskIds = useQuery(
     api.notebookTaskEntries.taskIdsWithOpenEntries,
-    isSignedIn ? {} : "skip"
+    isAuthenticated ? {} : "skip"
   );
   const addTask = useMutation(api.notebookTasks.add);
   const updateTask = useMutation(api.notebookTasks.update);
@@ -376,6 +379,16 @@ export function HomeSidePanel() {
     setContactEmail("");
     setSelectedTask(task);
   };
+
+  // פתיחה מחלונית הסרגל העליון
+  useEffect(() => {
+    if (!focusTaskId || !tasks) return;
+    const task = tasks.find((t) => t._id === focusTaskId);
+    if (task) {
+      handleSelectTask(task);
+    }
+    clearFocus();
+  }, [focusTaskId, tasks, clearFocus]);
 
   const handleStartEdit = () => {
     if (!selectedTask) return;
@@ -931,9 +944,9 @@ export function HomeSidePanel() {
         </div>
         <div className="flex flex-col gap-2 overflow-auto" dir="ltr">
           <div className="flex flex-col gap-2" dir="rtl">
-            {!isAuthLoaded ? (
+            {!isAuthLoaded || isConvexAuthLoading ? (
               <p className="text-black/60 text-sm text-center py-2">טוען...</p>
-            ) : !isSignedIn ? (
+            ) : !isSignedIn || !isAuthenticated ? (
               <p className="text-black/60 text-sm text-center py-2">
                 יש להתחבר כדי לראות את המחברת
               </p>
@@ -1063,13 +1076,13 @@ export function HomeSidePanel() {
                       </button>
                       {!isListEditMode && openEntryTaskIdSet.has(task._id) && (
                         <span
-                          className="pointer-events-none absolute top-1 left-1 z-10"
+                          className="pointer-events-none absolute top-0.5 left-0.5 z-10 drop-shadow-sm"
                           title="יש משימות פתוחות"
                           role="img"
                           aria-label="יש משימות פתוחות בפרויקט זה"
                         >
                           <TriangleAlert
-                            className="size-4 fill-amber-400 text-amber-600"
+                            className="size-5 fill-amber-500 text-amber-800 stroke-[2.5]"
                             aria-hidden={true}
                           />
                         </span>

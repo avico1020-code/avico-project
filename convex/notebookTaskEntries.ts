@@ -192,3 +192,65 @@ export const taskIdsWithOpenEntries = query({
     return openIds;
   },
 });
+
+/**
+ * פריטים לסרט הרץ בדף הבית.
+ * רק פרויקטים עם משימות פתוחות; ליד כל פרויקט — המשימות הפתוחות (לא התיאור).
+ */
+export const listOpenTasksForTicker = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      return [] as { taskId: string; projectName: string; taskText: string }[];
+    }
+
+    const tasks = await ctx.db
+      .query("notebookTasks")
+      .withIndex("by_clerk_created", (q) => q.eq("clerkId", identity.subject))
+      .order("desc")
+      .collect();
+
+    const items: { taskId: string; projectName: string; taskText: string }[] = [];
+
+    for (const task of tasks) {
+      const entries = await ctx.db
+        .query("notebookTaskEntries")
+        .withIndex("by_task_created", (q) => q.eq("notebookTaskId", task._id))
+        .order("desc")
+        .collect();
+
+      const openTaskTexts: string[] = [];
+
+      for (const entry of entries) {
+        if (entry.completed === true) continue;
+
+        const parts = splitSubtasks(entry.text);
+        if (parts.length <= 1) {
+          const text = entry.text.trim();
+          if (text) openTaskTexts.push(text);
+          continue;
+        }
+
+        const completed = new Set(
+          normalizeCompletedSubtasks(entry.completedSubtasks, parts.length)
+        );
+        for (let i = 0; i < parts.length; i++) {
+          if (completed.has(i)) continue;
+          const part = parts[i]?.trim();
+          if (part) openTaskTexts.push(part);
+        }
+      }
+
+      if (openTaskTexts.length === 0) continue;
+
+      items.push({
+        taskId: task._id,
+        projectName: task.name,
+        taskText: openTaskTexts.join(" · "),
+      });
+    }
+
+    return items;
+  },
+});

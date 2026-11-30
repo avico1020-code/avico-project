@@ -71,6 +71,17 @@ This template is ready to use - you just need to connect your Clerk authenticati
 
 ---
 
+## Step 5: Outlook Calendar (optional)
+
+To connect an external Outlook / Microsoft 365 calendar (separate from Clerk login):
+
+1. Follow [docs/OUTLOOK_SETUP.md](docs/OUTLOOK_SETUP.md) to create an Azure app registration.
+2. Add the `MICROSOFT_*` and `NEXT_PUBLIC_APP_URL` variables to `.env.local`.
+3. Set the same Microsoft variables in Convex: `bunx convex env set ...`
+4. In the app, open **אירועים** and click **חבר Outlook**.
+
+---
+
 ## Troubleshooting
 
 ### "Failed to authenticate" error

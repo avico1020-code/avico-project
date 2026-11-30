@@ -60,3 +60,34 @@ body {
   @apply bg-background text-foreground;
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/*
+  סרט רץ – הגלילה ב-JS.
+  root חייב ltr+isolate: בעמוד RTL overflow מציג את סוף התוכן ונוצר רווח ריק מימין.
+*/
+.open-tasks-ticker-root {
+  direction: ltr !important;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
+.open-tasks-ticker-track {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  width: max-content;
+  max-width: none;
+  direction: ltr;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.open-tasks-ticker-group {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  flex-grow: 0;
+  align-items: center;
+  direction: ltr;
+}

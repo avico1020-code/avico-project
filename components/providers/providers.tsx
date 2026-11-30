@@ -4,6 +4,7 @@ import { ClerkProvider, useAuth } from "@clerk/nextjs";
 import { ConvexReactClient } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import type React from "react";
+import { NotebookFocusProvider } from "@/components/NotebookFocusContext";
 import { OpenProjectsProvider } from "@/components/OpenProjectsContext";
 import { UserSync } from "@/components/UserSync";
 
@@ -17,7 +18,9 @@ function ConvexClientProvider({ children }: { children: React.ReactNode }) {
   return (
     <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
       <UserSync />
-      <OpenProjectsProvider>{children}</OpenProjectsProvider>
+      <OpenProjectsProvider>
+        <NotebookFocusProvider>{children}</NotebookFocusProvider>
+      </OpenProjectsProvider>
     </ConvexProviderWithClerk>
   );
 }

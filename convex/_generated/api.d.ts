@@ -12,10 +12,13 @@ import type * as arrangementChecklistAnswers from "../arrangementChecklistAnswer
 import type * as engineers from "../engineers.js";
 import type * as generalContactDepartments from "../generalContactDepartments.js";
 import type * as generalContacts from "../generalContacts.js";
+import type * as lib_outlookCrypto from "../lib/outlookCrypto.js";
+import type * as miscWorks from "../miscWorks.js";
 import type * as notebookTaskContacts from "../notebookTaskContacts.js";
 import type * as notebookTaskEntries from "../notebookTaskEntries.js";
 import type * as notebookTaskLinks from "../notebookTaskLinks.js";
 import type * as notebookTasks from "../notebookTasks.js";
+import type * as outlook from "../outlook.js";
 import type * as projectArrangements from "../projectArrangements.js";
 import type * as projectContacts from "../projectContacts.js";
 import type * as projectJournal from "../projectJournal.js";
@@ -45,10 +48,13 @@ declare const fullApi: ApiFromModules<{
   engineers: typeof engineers;
   generalContactDepartments: typeof generalContactDepartments;
   generalContacts: typeof generalContacts;
+  "lib/outlookCrypto": typeof lib_outlookCrypto;
+  miscWorks: typeof miscWorks;
   notebookTaskContacts: typeof notebookTaskContacts;
   notebookTaskEntries: typeof notebookTaskEntries;
   notebookTaskLinks: typeof notebookTaskLinks;
   notebookTasks: typeof notebookTasks;
+  outlook: typeof outlook;
   projectArrangements: typeof projectArrangements;
   projectContacts: typeof projectContacts;
   projectJournal: typeof projectJournal;

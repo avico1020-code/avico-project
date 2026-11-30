@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { createContext, type ReactNode, useCallback, useContext } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -14,7 +14,8 @@ type OpenProjectsContextValue = {
 const OpenProjectsContext = createContext<OpenProjectsContextValue | null>(null);
 
 export function OpenProjectsProvider({ children }: { children: ReactNode }) {
-  const openProjects = useQuery(api.projectOpenProjects.listForUser, {});
+  const { isAuthenticated } = useConvexAuth();
+  const openProjects = useQuery(api.projectOpenProjects.listForUser, isAuthenticated ? {} : "skip");
   const addMutation = useMutation(api.projectOpenProjects.add);
   const removeMutation = useMutation(api.projectOpenProjects.remove);
 

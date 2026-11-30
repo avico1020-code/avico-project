@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
   BadgeCheck,
   ChevronDown,
@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CopyEmailButton } from "@/components/CopyEmailButton";
+import { MiscWorksPanel } from "@/components/MiscWorksPanel";
+import { OutlookEventsPanel } from "@/components/OutlookEventsPanel";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -324,8 +326,12 @@ function DepartmentContacts({
 
 export function OfficeContactsPanel() {
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
-  const departments = useQuery(api.generalContactDepartments.listForUser, isSignedIn ? {} : "skip");
-  const allContacts = useQuery(api.generalContacts.listForUser, isSignedIn ? {} : "skip");
+  const { isAuthenticated } = useConvexAuth();
+  const departments = useQuery(
+    api.generalContactDepartments.listForUser,
+    isAuthenticated ? {} : "skip"
+  );
+  const allContacts = useQuery(api.generalContacts.listForUser, isAuthenticated ? {} : "skip");
   const addDepartment = useMutation(api.generalContactDepartments.add);
   const updateDepartment = useMutation(api.generalContactDepartments.update);
   const removeDepartment = useMutation(api.generalContactDepartments.remove);
@@ -347,6 +353,8 @@ export function OfficeContactsPanel() {
   const [searchQuery, setSearchQuery] = useState("");
   const [mapOpen, setMapOpen] = useState(false);
   const [engineerDetailsOpen, setEngineerDetailsOpen] = useState(false);
+  const [eventsOpen, setEventsOpen] = useState(false);
+  const [miscWorksOpen, setMiscWorksOpen] = useState(false);
   const [isAddingEngineer, setIsAddingEngineer] = useState(false);
   const [engineerName, setEngineerName] = useState("");
   const [engineerEmail, setEngineerEmail] = useState("");
@@ -355,7 +363,7 @@ export function OfficeContactsPanel() {
   const [engineerLicenseNumber, setEngineerLicenseNumber] = useState("");
   const [savingEngineer, setSavingEngineer] = useState(false);
 
-  const engineers = useQuery(api.engineers.listForUser, isSignedIn ? {} : "skip");
+  const engineers = useQuery(api.engineers.listForUser, isAuthenticated ? {} : "skip");
   const addEngineer = useMutation(api.engineers.add);
 
   const resetEngineerForm = () => {
@@ -370,6 +378,14 @@ export function OfficeContactsPanel() {
   const closeEngineerDetails = () => {
     setEngineerDetailsOpen(false);
     resetEngineerForm();
+  };
+
+  const closeEvents = () => {
+    setEventsOpen(false);
+  };
+
+  const closeMiscWorks = () => {
+    setMiscWorksOpen(false);
   };
 
   const handleSaveEngineer = async () => {
@@ -507,6 +523,8 @@ export function OfficeContactsPanel() {
               closePanel();
             } else {
               closeEngineerDetails();
+              closeEvents();
+              closeMiscWorks();
               setPanelOpen(true);
             }
           }}
@@ -522,7 +540,18 @@ export function OfficeContactsPanel() {
         </button>
         <button
           type="button"
-          onClick={() => setMapOpen((prev) => !prev)}
+          onClick={() => {
+            setMapOpen((prev) => {
+              const next = !prev;
+              if (next) {
+                closePanel();
+                closeEngineerDetails();
+                closeEvents();
+                closeMiscWorks();
+              }
+              return next;
+            });
+          }}
           className={`${squareSideButtonClass} ${
             mapOpen ? "bg-black text-white hover:bg-black/90" : ""
           }`}
@@ -542,6 +571,8 @@ export function OfficeContactsPanel() {
               closeEngineerDetails();
             } else {
               closePanel();
+              closeEvents();
+              closeMiscWorks();
               setEngineerDetailsOpen(true);
             }
           }}
@@ -557,7 +588,58 @@ export function OfficeContactsPanel() {
           <br />
           מהנדס
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (eventsOpen) {
+              closeEvents();
+            } else {
+              closePanel();
+              closeEngineerDetails();
+              closeMiscWorks();
+              setMapOpen(false);
+              setEventsOpen(true);
+            }
+          }}
+          className={`${squareSideButtonClass} ${
+            eventsOpen ? "bg-black text-white hover:bg-black/90" : ""
+          }`}
+          style={eventsOpen ? undefined : { backgroundColor: cream }}
+          aria-label="אירועים"
+          aria-expanded={eventsOpen}
+          aria-pressed={eventsOpen}
+        >
+          אירועים
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (miscWorksOpen) {
+              closeMiscWorks();
+            } else {
+              closePanel();
+              closeEngineerDetails();
+              closeEvents();
+              setMapOpen(false);
+              setMiscWorksOpen(true);
+            }
+          }}
+          className={`${squareSideButtonClass} ${
+            miscWorksOpen ? "bg-black text-white hover:bg-black/90" : ""
+          }`}
+          style={miscWorksOpen ? undefined : { backgroundColor: cream }}
+          aria-label="עבודות שונות"
+          aria-expanded={miscWorksOpen}
+          aria-pressed={miscWorksOpen}
+        >
+          עבודות
+          <br />
+          שונות
+        </button>
       </div>
+
+      <OutlookEventsPanel open={eventsOpen} onClose={closeEvents} />
+      <MiscWorksPanel open={miscWorksOpen} onClose={closeMiscWorks} />
 
       {mapOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-6">

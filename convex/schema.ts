@@ -185,4 +185,24 @@ export default defineSchema({
     .index("by_clerk_id", ["clerkId"])
     .index("by_email", ["email"])
     .index("by_role", ["role"]),
+
+  /** חיבור יומן Outlook חיצוני (Microsoft Graph) – נפרד מחשבון Clerk */
+  outlookConnections: defineTable({
+    clerkId: v.string(),
+    msAccountEmail: v.string(),
+    encryptedRefreshToken: v.string(),
+    encryptedAccessToken: v.optional(v.string()),
+    accessTokenExpiresAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  }).index("by_clerk_id", ["clerkId"]),
+
+  /** עבודות שונות – כותרת + מלל */
+  miscWorks: defineTable({
+    title: v.string(),
+    body: v.string(),
+    clerkId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_clerk_id", ["clerkId"])
+    .index("by_clerk_created", ["clerkId", "createdAt"]),
 });
