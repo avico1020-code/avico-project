@@ -1,8 +1,8 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
+import { AuthGateMessage, useAuthGate } from "@/components/AuthGateMessage";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -14,8 +14,7 @@ type MiscWorksPanelProps = {
 };
 
 export function MiscWorksPanel({ open, onClose }: MiscWorksPanelProps) {
-  const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
-  const { isAuthenticated, isLoading: isConvexAuthLoading } = useConvexAuth();
+  const { isLoading: isAuthLoading, needsSignIn, timedOut, isAuthenticated } = useAuthGate();
   const works = useQuery(api.miscWorks.listForUser, isAuthenticated ? {} : "skip");
   const addWork = useMutation(api.miscWorks.add);
   const updateWork = useMutation(api.miscWorks.update);
@@ -94,7 +93,7 @@ export function MiscWorksPanel({ open, onClose }: MiscWorksPanelProps) {
   };
 
   const showForm = isAdding || editingId !== null;
-  const canUseActions = isSignedIn && isAuthenticated;
+  const canUseActions = isAuthenticated;
 
   return (
     <aside
@@ -188,10 +187,8 @@ export function MiscWorksPanel({ open, onClose }: MiscWorksPanelProps) {
           </div>
         )}
 
-        {!isAuthLoaded || isConvexAuthLoading ? (
-          <p className="text-sm text-black/50 text-center py-2">טוען...</p>
-        ) : !isSignedIn || !isAuthenticated ? (
-          <p className="text-sm text-black/60 text-center py-2">יש להתחבר כדי לראות עבודות</p>
+        {isAuthLoading || needsSignIn || timedOut ? (
+          <AuthGateMessage signedOutMessage="יש להתחבר כדי לראות עבודות" />
         ) : works === undefined ? (
           <p className="text-sm text-black/50 text-center py-2">טוען...</p>
         ) : works.length === 0 && !showForm ? (

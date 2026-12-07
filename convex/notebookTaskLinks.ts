@@ -20,6 +20,40 @@ export const listByTask = query({
   },
 });
 
+/** קישורי עירייה לכל פרויקטי המשתמש – לכפתור סטטוס אישורים בביקורת */
+export const listMunicipalityLinksForUser = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      return [] as { taskId: string; projectName: string; url: string }[];
+    }
+
+    const tasks = await ctx.db
+      .query("notebookTasks")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
+      .collect();
+
+    const results: { taskId: string; projectName: string; url: string }[] = [];
+
+    for (const task of tasks) {
+      const links = await ctx.db
+        .query("notebookTaskLinks")
+        .withIndex("by_task_id", (q) => q.eq("notebookTaskId", task._id))
+        .collect();
+      const municipality = links.find((link) => link.category === "עירייה" && link.url.trim());
+      if (!municipality) continue;
+      results.push({
+        taskId: task._id,
+        projectName: task.name,
+        url: municipality.url.trim(),
+      });
+    }
+
+    return results;
+  },
+});
+
 export const add = mutation({
   args: {
     notebookTaskId: v.id("notebookTasks"),

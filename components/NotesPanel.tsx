@@ -1,22 +1,30 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
+import { AuthGateMessage, useAuthGate } from "@/components/AuthGateMessage";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
 const cream = "#FFFDF7";
 const noteYellow = "#FEF08A";
 
+/** מפצל טקסט פתק לתתי־משימות לפי .. */
+function splitSubtasks(text: string): string[] {
+  return text
+    .split("..")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+}
+
 export function NotesPanel() {
-  const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
-  const { isAuthenticated, isLoading: isConvexAuthLoading } = useConvexAuth();
+  const { isLoading: isAuthLoading, needsSignIn, timedOut, isAuthenticated } = useAuthGate();
   const notes = useQuery(api.stickyNotes.listForUser, isAuthenticated ? {} : "skip");
   const addNote = useMutation(api.stickyNotes.add);
   const updateNote = useMutation(api.stickyNotes.update);
   const setNoteCompleted = useMutation(api.stickyNotes.setCompleted);
+  const setSubtaskCompleted = useMutation(api.stickyNotes.setSubtaskCompleted);
   const removeNote = useMutation(api.stickyNotes.remove);
 
   const [isAdding, setIsAdding] = useState(false);
@@ -79,8 +87,20 @@ export function NotesPanel() {
     }
   };
 
-  const handleToggleCompleted = async (id: Id<"stickyNotes">, currentlyCompleted: boolean) => {
-    await setNoteCompleted({ id, completed: !currentlyCompleted });
+  const handleToggleCompleted = async (id: Id<"stickyNotes">, completed: boolean) => {
+    await setNoteCompleted({ id, completed });
+  };
+
+  const handleToggleSubtask = async (
+    id: Id<"stickyNotes">,
+    index: number,
+    currentlyCompleted: boolean
+  ) => {
+    await setSubtaskCompleted({
+      id,
+      index,
+      completed: !currentlyCompleted,
+    });
   };
 
   const handleDelete = async (id: Id<"stickyNotes">) => {
@@ -127,8 +147,9 @@ export function NotesPanel() {
               onChange={(e) => setDraft(e.target.value)}
               rows={3}
               className="w-full resize-y min-h-[3rem] rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
-              placeholder="כתוב פתק..."
+              placeholder={"לדוגמה: לקנות חומר..להתקשר לספק..לשלוח הצעה"}
             />
+            <p className="text-xs text-black/50">להפרדת תתי־משימות השתמש ב־.. בין כל תת־משימה</p>
             <div className="flex flex-row justify-end gap-2">
               <button
                 type="button"
@@ -149,10 +170,8 @@ export function NotesPanel() {
           </div>
         )}
 
-        {!isAuthLoaded || isConvexAuthLoading ? (
-          <p className="text-black/60 text-sm text-center py-2">טוען...</p>
-        ) : !isSignedIn || !isAuthenticated ? (
-          <p className="text-black/60 text-sm text-center py-2">יש להתחבר כדי לראות פתקים</p>
+        {isAuthLoading || needsSignIn || timedOut ? (
+          <AuthGateMessage signedOutMessage="יש להתחבר כדי לראות פתקים" />
         ) : notes === undefined ? (
           <p className="text-black/60 text-sm text-center py-2">טוען...</p>
         ) : (notes ?? []).length === 0 && !isAdding ? (
@@ -160,7 +179,11 @@ export function NotesPanel() {
         ) : (
           <ul className="flex flex-col gap-3">
             {(notes ?? []).map((note) => {
+              const subtasks = splitSubtasks(note.text);
+              const completedSet = new Set(note.completedSubtasks ?? []);
+              const hasSubtasks = subtasks.length > 1;
               const isCompleted = note.completed === true;
+
               return (
                 <li key={note._id} className="flex flex-col gap-2">
                   {editingId === note._id ? (
@@ -171,6 +194,7 @@ export function NotesPanel() {
                         rows={3}
                         className="w-full resize-y min-h-[3rem] rounded-lg border border-black/20 bg-white px-2 py-1.5 text-sm font-semibold text-black focus:outline-none focus:ring-2 focus:ring-black/20"
                       />
+                      <p className="text-xs text-black/50">הפרד תתי־משימות עם ..</p>
                       <div className="flex flex-row justify-end gap-2">
                         <button
                           type="button"
@@ -194,36 +218,63 @@ export function NotesPanel() {
                       className="group flex flex-row items-start justify-between gap-2 rounded-md px-2 py-1.5"
                       style={{ backgroundColor: noteYellow }}
                     >
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleCompleted(note._id, isCompleted)}
-                        className={`flex-1 min-w-0 text-right text-sm font-semibold whitespace-pre-wrap break-words ${
-                          isCompleted ? "text-black/50 line-through" : "text-black"
-                        }`}
-                        aria-pressed={isCompleted}
-                        aria-label={isCompleted ? "בטל סימון בוצע" : "סמן כבוצע"}
-                      >
-                        {note.text}
-                      </button>
-                      <div className="flex flex-row items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          type="button"
-                          onClick={() => handleStartEdit(note._id, note.text)}
-                          className="text-black/50 hover:text-black p-0.5"
-                          aria-label="ערוך פתק"
-                          title="ערוך"
-                        >
-                          <Pencil className="size-3.5" aria-hidden={true} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(note._id)}
-                          className="text-black/40 hover:text-red-700 text-xs px-0.5"
-                          aria-label="מחק פתק"
-                          title="מחק"
-                        >
-                          ✕
-                        </button>
+                      <div className="flex-1 min-w-0 flex flex-col gap-1" dir="rtl">
+                        {subtasks.map((part, index) => {
+                          const isDone = completedSet.has(index);
+                          const isLast = index === subtasks.length - 1;
+                          return (
+                            <button
+                              key={`${note._id}-${index}`}
+                              type="button"
+                              onClick={() => void handleToggleSubtask(note._id, index, isDone)}
+                              className={`text-right text-sm font-semibold leading-relaxed transition-colors rounded-md px-1 -mx-1 hover:bg-black/10 whitespace-pre-wrap break-words ${
+                                isDone ? "text-black/50 line-through" : "text-black"
+                              }`}
+                              aria-pressed={isDone}
+                              aria-label={
+                                isDone
+                                  ? `בטל סימון תת־משימה: ${part}`
+                                  : `סמן תת־משימה כבוצעה: ${part}`
+                              }
+                              title={isDone ? "לחיצה לביטול הסימון" : "לחיצה לסימון כבוצע"}
+                            >
+                              {part}
+                              {hasSubtasks && !isLast ? ".." : ""}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-black cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={isCompleted}
+                            onChange={(e) => void handleToggleCompleted(note._id, e.target.checked)}
+                            className="size-4 accent-black"
+                            aria-label={isCompleted ? "בטל סימון בוצע" : "סמן פתק כבוצע"}
+                          />
+                          בוצע
+                        </label>
+                        <div className="flex flex-row items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEdit(note._id, note.text)}
+                            className="text-black/50 hover:text-black p-0.5"
+                            aria-label="ערוך פתק"
+                            title="ערוך"
+                          >
+                            <Pencil className="size-3.5" aria-hidden={true} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(note._id)}
+                            className="text-black/40 hover:text-red-700 text-xs px-0.5"
+                            aria-label="מחק פתק"
+                            title="מחק"
+                          >
+                            ✕
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )}

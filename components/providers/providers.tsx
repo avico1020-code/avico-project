@@ -6,9 +6,14 @@ import { ConvexProviderWithClerk } from "convex/react-clerk";
 import type React from "react";
 import { NotebookFocusProvider } from "@/components/NotebookFocusContext";
 import { OpenProjectsProvider } from "@/components/OpenProjectsContext";
+import { SignInOpenProvider } from "@/components/SignInOpenContext";
 import { UserSync } from "@/components/UserSync";
 
-const convex = new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
+const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
+if (!convexUrl) {
+  throw new Error("חסר NEXT_PUBLIC_CONVEX_URL ב-.env.local");
+}
+const convex = new ConvexReactClient(convexUrl);
 
 interface ProvidersProps {
   children: React.ReactNode;
@@ -17,10 +22,12 @@ interface ProvidersProps {
 function ConvexClientProvider({ children }: { children: React.ReactNode }) {
   return (
     <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-      <UserSync />
-      <OpenProjectsProvider>
-        <NotebookFocusProvider>{children}</NotebookFocusProvider>
-      </OpenProjectsProvider>
+      <SignInOpenProvider>
+        <UserSync />
+        <OpenProjectsProvider>
+          <NotebookFocusProvider>{children}</NotebookFocusProvider>
+        </OpenProjectsProvider>
+      </SignInOpenProvider>
     </ConvexProviderWithClerk>
   );
 }

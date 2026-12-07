@@ -20,7 +20,10 @@ export default function SignInModal({ open, onOpenChange }: SignInModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!signIn) return;
+    if (!signIn || !setActive) {
+      setError("מערכת ההתחברות עדיין נטענת. נסו שוב בעוד רגע.");
+      return;
+    }
 
     setIsLoading(true);
     setError("");
@@ -34,6 +37,8 @@ export default function SignInModal({ open, onOpenChange }: SignInModalProps) {
       if (result.status === "complete") {
         await setActive({ session: result.createdSessionId });
         onOpenChange(false);
+      } else {
+        setError("נדרש שלב נוסף להתחברות. נסו שוב או הירשמו מחדש.");
       }
     } catch (err: unknown) {
       const error = err as { errors?: Array<{ message?: string }> };

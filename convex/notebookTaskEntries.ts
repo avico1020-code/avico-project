@@ -194,6 +194,99 @@ export const taskIdsWithOpenEntries = query({
 });
 
 /**
+ * פרויקטים עם משימות פתוחות בלבד — לחלונית סרגל המשימות.
+ * כולל מזהה רשומה ואינדקס תת־משימה לסימון בוצע.
+ */
+export const listProjectsWithTasks = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      return [] as {
+        taskId: string;
+        projectName: string;
+        tasks: {
+          entryId: string;
+          subtaskIndex: number | null;
+          text: string;
+        }[];
+      }[];
+    }
+
+    const projects = await ctx.db
+      .query("notebookTasks")
+      .withIndex("by_clerk_created", (q) => q.eq("clerkId", identity.subject))
+      .order("desc")
+      .collect();
+
+    const result: {
+      taskId: string;
+      projectName: string;
+      tasks: {
+        entryId: string;
+        subtaskIndex: number | null;
+        text: string;
+      }[];
+    }[] = [];
+
+    for (const project of projects) {
+      const entries = await ctx.db
+        .query("notebookTaskEntries")
+        .withIndex("by_task_created", (q) => q.eq("notebookTaskId", project._id))
+        .order("desc")
+        .collect();
+
+      const tasks: {
+        entryId: string;
+        subtaskIndex: number | null;
+        text: string;
+      }[] = [];
+
+      for (const entry of entries) {
+        if (entry.completed === true) continue;
+
+        const parts = splitSubtasks(entry.text);
+        if (parts.length <= 1) {
+          const text = entry.text.trim();
+          if (text) {
+            tasks.push({
+              entryId: entry._id,
+              subtaskIndex: null,
+              text,
+            });
+          }
+          continue;
+        }
+
+        const completed = new Set(
+          normalizeCompletedSubtasks(entry.completedSubtasks, parts.length)
+        );
+        for (let i = 0; i < parts.length; i++) {
+          if (completed.has(i)) continue;
+          const part = parts[i]?.trim();
+          if (!part) continue;
+          tasks.push({
+            entryId: entry._id,
+            subtaskIndex: i,
+            text: part,
+          });
+        }
+      }
+
+      if (tasks.length === 0) continue;
+
+      result.push({
+        taskId: project._id,
+        projectName: project.name,
+        tasks,
+      });
+    }
+
+    return result;
+  },
+});
+
+/**
  * פריטים לסרט הרץ בדף הבית.
  * רק פרויקטים עם משימות פתוחות; ליד כל פרויקט — המשימות הפתוחות (לא התיאור).
  */

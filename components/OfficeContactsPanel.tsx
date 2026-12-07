@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CopyEmailButton } from "@/components/CopyEmailButton";
 import { MiscWorksPanel } from "@/components/MiscWorksPanel";
 import { OutlookEventsPanel } from "@/components/OutlookEventsPanel";
+import { ReviewPanel } from "@/components/ReviewPanel";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -355,6 +356,7 @@ export function OfficeContactsPanel() {
   const [engineerDetailsOpen, setEngineerDetailsOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
   const [miscWorksOpen, setMiscWorksOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [isAddingEngineer, setIsAddingEngineer] = useState(false);
   const [engineerName, setEngineerName] = useState("");
   const [engineerEmail, setEngineerEmail] = useState("");
@@ -386,6 +388,10 @@ export function OfficeContactsPanel() {
 
   const closeMiscWorks = () => {
     setMiscWorksOpen(false);
+  };
+
+  const closeReview = () => {
+    setReviewOpen(false);
   };
 
   const handleSaveEngineer = async () => {
@@ -525,6 +531,7 @@ export function OfficeContactsPanel() {
               closeEngineerDetails();
               closeEvents();
               closeMiscWorks();
+              closeReview();
               setPanelOpen(true);
             }
           }}
@@ -548,6 +555,7 @@ export function OfficeContactsPanel() {
                 closeEngineerDetails();
                 closeEvents();
                 closeMiscWorks();
+                closeReview();
               }
               return next;
             });
@@ -573,6 +581,7 @@ export function OfficeContactsPanel() {
               closePanel();
               closeEvents();
               closeMiscWorks();
+              closeReview();
               setEngineerDetailsOpen(true);
             }
           }}
@@ -597,6 +606,7 @@ export function OfficeContactsPanel() {
               closePanel();
               closeEngineerDetails();
               closeMiscWorks();
+              closeReview();
               setMapOpen(false);
               setEventsOpen(true);
             }
@@ -620,6 +630,7 @@ export function OfficeContactsPanel() {
               closePanel();
               closeEngineerDetails();
               closeEvents();
+              closeReview();
               setMapOpen(false);
               setMiscWorksOpen(true);
             }
@@ -636,10 +647,35 @@ export function OfficeContactsPanel() {
           <br />
           שונות
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (reviewOpen) {
+              closeReview();
+            } else {
+              closePanel();
+              closeEngineerDetails();
+              closeEvents();
+              closeMiscWorks();
+              setMapOpen(false);
+              setReviewOpen(true);
+            }
+          }}
+          className={`${squareSideButtonClass} ${
+            reviewOpen ? "bg-black text-white hover:bg-black/90" : ""
+          }`}
+          style={reviewOpen ? undefined : { backgroundColor: cream }}
+          aria-label="ביקורת"
+          aria-expanded={reviewOpen}
+          aria-pressed={reviewOpen}
+        >
+          ביקורת
+        </button>
       </div>
 
       <OutlookEventsPanel open={eventsOpen} onClose={closeEvents} />
       <MiscWorksPanel open={miscWorksOpen} onClose={closeMiscWorks} />
+      <ReviewPanel open={reviewOpen} onClose={closeReview} />
 
       {mapOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-6">

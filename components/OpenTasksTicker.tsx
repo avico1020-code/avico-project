@@ -1,8 +1,10 @@
 "use client";
 
-import { useConvexAuth, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useAuthGate } from "@/components/AuthGateMessage";
 import { useNotebookFocus } from "@/components/NotebookFocusContext";
+import { OpenTasksListPanel } from "@/components/OpenTasksListPanel";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -32,7 +34,10 @@ function TickerButtons({
         <button
           key={`${keyPrefix}-${item.taskId}-${index}`}
           type="button"
-          onClick={() => onOpen(item.taskId as Id<"notebookTasks">)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen(item.taskId as Id<"notebookTasks">);
+          }}
           className="inline-flex items-baseline gap-1 whitespace-nowrap px-6 py-0.5 rounded-lg hover:bg-black/5 transition-colors text-right cursor-pointer"
           dir="rtl"
           aria-label={`פתח משימות של ${item.projectName}`}
@@ -57,7 +62,7 @@ function repeatList(source: TickerItem[], times: number): TickerItem[] {
 }
 
 export function OpenTasksTicker() {
-  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { isAuthenticated } = useAuthGate();
   const { requestOpenTask } = useNotebookFocus();
   const items = useQuery(
     api.notebookTaskEntries.listOpenTasksForTicker,
@@ -73,6 +78,7 @@ export function OpenTasksTicker() {
   const [paused, setPaused] = useState(false);
   const [copies, setCopies] = useState(INITIAL_COPIES);
   const [filled, setFilled] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
 
   const sourceItems = useMemo(
     () => (items && items.length > 0 ? (items as TickerItem[]) : []),
@@ -172,7 +178,19 @@ export function OpenTasksTicker() {
     return () => cancelAnimationFrame(raf);
   }, [filled, segmentItems]);
 
-  if (isLoading || !isAuthenticated) {
+  useEffect(() => {
+    if (!listOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setListOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [listOpen]);
+
+  const openList = () => setListOpen(true);
+
+  // בלי התחברות מלאה — לא חוסמים את הדף; הסרגל פשוט לא מוצג
+  if (!isAuthenticated) {
     return null;
   }
 
@@ -190,41 +208,122 @@ export function OpenTasksTicker() {
 
   if (sourceItems.length === 0) {
     return (
-      <div
-        className="w-full rounded-2xl border-2 border-black overflow-hidden px-4 py-2.5"
-        style={{ backgroundColor: cream }}
-      >
-        <p className="text-sm text-black/50 text-center">אין משימות פתוחות כרגע</p>
-      </div>
+      <>
+        <div
+          className="relative w-full rounded-2xl border-2 border-black overflow-hidden"
+          style={{ backgroundColor: cream }}
+        >
+          <button
+            type="button"
+            onClick={openList}
+            className="w-full px-4 py-2.5 text-sm text-black/50 text-center hover:bg-black/5 transition-colors"
+            aria-label="פתח רשימת פרויקטים ומשימות"
+            title="לחצו על שולי הסרגל לפתיחת הרשימה"
+          >
+            אין משימות פתוחות כרגע
+          </button>
+          <EdgeHitZones onOpen={openList} />
+        </div>
+        <OpenTasksListPanel open={listOpen} onClose={() => setListOpen(false)} />
+        {listOpen && (
+          <button
+            type="button"
+            className="fixed inset-0 bg-black/10"
+            style={{
+              // משאירים פנויים את חלונית המחברת וחלונית המשימה בצד (מתחת לרשימה)
+              clipPath: "inset(0 calc(min(30vw, 380px) + min(28vw, 380px) + 3rem) 0 0)",
+              zIndex: 45,
+            }}
+            aria-label="סגור רשימה"
+            onClick={() => setListOpen(false)}
+          />
+        )}
+      </>
     );
   }
 
   return (
-    <div
-      ref={rootRef}
-      className="open-tasks-ticker-root w-full rounded-2xl border-2 border-black overflow-hidden"
-      style={{ backgroundColor: cream }}
-      dir="ltr"
-      aria-label="סרגל פרויקטים עם משימות פתוחות"
-      data-copies={copies}
-      data-filled={filled ? "1" : "0"}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-          setPaused(false);
-        }
-      }}
-    >
-      <div ref={trackRef} className="open-tasks-ticker-track py-2.5 text-sm">
-        <div ref={segmentRef} className="open-tasks-ticker-group">
-          <TickerButtons items={segmentItems} keyPrefix="a" onOpen={requestOpenTask} />
+    <>
+      <div
+        ref={rootRef}
+        className="open-tasks-ticker-root relative w-full rounded-2xl border-2 border-black overflow-hidden"
+        style={{ backgroundColor: cream }}
+        dir="ltr"
+        aria-label="סרגל פרויקטים עם משימות פתוחות"
+        data-copies={copies}
+        data-filled={filled ? "1" : "0"}
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocusCapture={() => setPaused(true)}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setPaused(false);
+          }
+        }}
+      >
+        <div ref={trackRef} className="open-tasks-ticker-track py-2.5 text-sm">
+          <div ref={segmentRef} className="open-tasks-ticker-group">
+            <TickerButtons items={segmentItems} keyPrefix="a" onOpen={requestOpenTask} />
+          </div>
+          <div className="open-tasks-ticker-group" aria-hidden={true}>
+            <TickerButtons items={segmentItems} keyPrefix="b" onOpen={requestOpenTask} />
+          </div>
         </div>
-        <div className="open-tasks-ticker-group" aria-hidden={true}>
-          <TickerButtons items={segmentItems} keyPrefix="b" onOpen={requestOpenTask} />
-        </div>
+        <EdgeHitZones onOpen={openList} />
       </div>
-    </div>
+      <OpenTasksListPanel open={listOpen} onClose={() => setListOpen(false)} />
+      {listOpen && (
+        <button
+          type="button"
+          className="fixed inset-0 bg-black/10"
+          style={{
+            // משאירים פנויים את חלונית המחברת וחלונית המשימה בצד (מתחת לרשימה)
+            clipPath: "inset(0 calc(min(30vw, 380px) + min(28vw, 380px) + 3rem) 0 0)",
+            zIndex: 45,
+          }}
+          aria-label="סגור רשימה"
+          onClick={() => setListOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** אזורי לחיצה על שולי הסרגל (למעלה/למטה/שמאל/ימין) */
+function EdgeHitZones({ onOpen }: { onOpen: () => void }) {
+  const edgeClass =
+    "absolute z-10 bg-transparent hover:bg-black/[0.03] transition-colors cursor-pointer";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`${edgeClass} left-0 right-0 top-0 h-2.5`}
+        aria-label="פתח רשימת פרויקטים ומשימות"
+        title="לחצו על שולי הסרגל לפתיחת הרשימה"
+      />
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`${edgeClass} left-0 right-0 bottom-0 h-2.5`}
+        aria-label="פתח רשימת פרויקטים ומשימות"
+        title="לחצו על שולי הסרגל לפתיחת הרשימה"
+      />
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`${edgeClass} left-0 top-0 bottom-0 w-3`}
+        aria-label="פתח רשימת פרויקטים ומשימות"
+        title="לחצו על שולי הסרגל לפתיחת הרשימה"
+      />
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`${edgeClass} right-0 top-0 bottom-0 w-3`}
+        aria-label="פתח רשימת פרויקטים ומשימות"
+        title="לחצו על שולי הסרגל לפתיחת הרשימה"
+      />
+    </>
   );
 }

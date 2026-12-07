@@ -145,7 +145,128 @@ export const setNeedsSiteOrganization = mutation({
       throw new Error("Task not found or access denied");
     }
 
-    await ctx.db.patch(id, { needsSiteOrganization });
+    await ctx.db.patch(id, {
+      needsSiteOrganization,
+      // א״א נדרש וא״א בשרטוט הדדיים
+      ...(needsSiteOrganization
+        ? { siteOrganizationInDrawing: false }
+        : { siteOrganizationUpdatePending: false }),
+    });
+  },
+});
+
+/** עדכון מצב ארגון אתר למספר פרויקטים: required | inDrawing | none */
+export const setSiteOrganizationBulk = mutation({
+  args: {
+    ids: v.array(v.id("notebookTasks")),
+    state: v.union(v.literal("required"), v.literal("inDrawing"), v.literal("none")),
+  },
+  handler: async (ctx, { ids, state }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    const patch =
+      state === "required"
+        ? {
+            needsSiteOrganization: true,
+            siteOrganizationInDrawing: false,
+          }
+        : state === "inDrawing"
+          ? {
+              needsSiteOrganization: false,
+              siteOrganizationInDrawing: true,
+              siteOrganizationUpdatePending: false,
+            }
+          : {
+              needsSiteOrganization: false,
+              siteOrganizationInDrawing: false,
+              siteOrganizationUpdatePending: false,
+            };
+
+    for (const id of ids) {
+      const task = await ctx.db.get(id);
+      if (!task || task.clerkId !== identity.subject) {
+        throw new Error("Task not found or access denied");
+      }
+      await ctx.db.patch(id, patch);
+    }
+  },
+});
+
+/**
+ * תשובה להודעה «שלח עדכון לארגון אתר» אחרי יציאה מסבב אגף תנועה.
+ * sent → צהוב (א״א בשרטוט)
+ * notSent → אדום מהבהב עד שיסומן שנשלח
+ */
+export const respondSiteOrganizationUpdate = mutation({
+  args: {
+    id: v.id("notebookTasks"),
+    answer: v.union(v.literal("sent"), v.literal("notSent")),
+  },
+  handler: async (ctx, { id, answer }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    const task = await ctx.db.get(id);
+    if (!task || task.clerkId !== identity.subject) {
+      throw new Error("Task not found or access denied");
+    }
+
+    if (answer === "sent") {
+      await ctx.db.patch(id, {
+        needsSiteOrganization: false,
+        siteOrganizationInDrawing: true,
+        siteOrganizationUpdatePending: false,
+      });
+      return;
+    }
+
+    await ctx.db.patch(id, {
+      needsSiteOrganization: true,
+      siteOrganizationInDrawing: false,
+      siteOrganizationUpdatePending: true,
+    });
+  },
+});
+
+/**
+ * תשובה להודעה «הורד תוכניות חתומות» אחרי מעבר לפרוטוקול חתום.
+ * downloaded → אין תזכורת
+ * remind → סמל הורדה מהבהב על הפרויקט
+ */
+export const respondSignedPlansDownload = mutation({
+  args: {
+    id: v.id("notebookTasks"),
+    answer: v.union(v.literal("downloaded"), v.literal("remind")),
+  },
+  handler: async (ctx, { id, answer }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    const task = await ctx.db.get(id);
+    if (!task || task.clerkId !== identity.subject) {
+      throw new Error("Task not found or access denied");
+    }
+
+    await ctx.db.patch(id, {
+      signedPlansDownloadReminder: answer === "remind",
+    });
+  },
+});
+
+/** ביטול תזכורת הורדת תוכניות חתומות (לחיצה על הסמל) */
+export const clearSignedPlansDownloadReminder = mutation({
+  args: { id: v.id("notebookTasks") },
+  handler: async (ctx, { id }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    const task = await ctx.db.get(id);
+    if (!task || task.clerkId !== identity.subject) {
+      throw new Error("Task not found or access denied");
+    }
+
+    await ctx.db.patch(id, { signedPlansDownloadReminder: false });
   },
 });
 

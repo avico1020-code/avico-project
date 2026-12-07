@@ -28,28 +28,12 @@
   --radius-sm: calc(0.5rem - 4px);
 }
 
-@media (prefers-color-scheme: dark) {
-  @theme {
-    --color-background: #09090b;
-    --color-foreground: #fafafa;
-    --color-card: #09090b;
-    --color-card-foreground: #fafafa;
-    --color-popover: #09090b;
-    --color-popover-foreground: #fafafa;
-    --color-primary: #fafafa;
-    --color-primary-foreground: #18181b;
-    --color-secondary: #27272a;
-    --color-secondary-foreground: #fafafa;
-    --color-muted: #27272a;
-    --color-muted-foreground: #a1a1aa;
-    --color-accent: #27272a;
-    --color-accent-foreground: #fafafa;
-    --color-destructive: #7f1d1d;
-    --color-destructive-foreground: #fafafa;
-    --color-border: #27272a;
-    --color-input: #27272a;
-    --color-ring: #d4d4d8;
-  }
+/* האפליקציה תמיד בהירה – לא עוברים ל־dark לפי מערכת ההפעלה
+   (אחרת נראה מסך שחור ריק בזמן טעינה / לפני hydration) */
+html,
+body {
+  background-color: #fffdf7;
+  color: #09090b;
 }
 
 * {
@@ -58,6 +42,7 @@
 
 body {
   @apply bg-background text-foreground;
+  background-color: #fffdf7;
   font-family: Arial, Helvetica, sans-serif;
 }
 
@@ -90,4 +75,36 @@ body {
   flex-grow: 0;
   align-items: center;
   direction: ltr;
+}
+
+/* הבהוב אדום – ממתין לשליחת עדכון לארגון אתר */
+@keyframes site-org-pending-blink {
+  0%,
+  100% {
+    background-color: #fcbaac;
+  }
+  50% {
+    background-color: #ff7a66;
+  }
+}
+
+.site-org-pending-blink {
+  animation: site-org-pending-blink 0.9s ease-in-out infinite;
+}
+
+/* הבהוב סמל הורדה – תזכורת להורדת תוכניות חתומות */
+@keyframes signed-plans-download-blink {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(1.08);
+  }
+}
+
+.signed-plans-download-blink {
+  animation: signed-plans-download-blink 1s ease-in-out infinite;
 }

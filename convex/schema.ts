@@ -82,6 +82,18 @@ export default defineSchema({
     status: v.optional(v.string()),
     /** רקע #FCBAAC – נדרש ארגון אתר (מתבטל רק בעריכת הפרויקט) */
     needsSiteOrganization: v.optional(v.boolean()),
+    /** רקע צהוב בהיר – א״א בשרטוט (תוכנית נשלחה, ממתינים לקבלה) */
+    siteOrganizationInDrawing: v.optional(v.boolean()),
+    /**
+     * אחרי יציאה מסטטוס «סבב חתימות-אגף תנועה» אם לא נשלח עדכון לארגון אתר –
+     * הרקע האדום מהבהב עד שמסמנים שנשלח (א״א בשרטוט)
+     */
+    siteOrganizationUpdatePending: v.optional(v.boolean()),
+    /**
+     * אחרי מעבר ל«פרוטוקול חתום» אם בחרו «הזכר לי» –
+     * סמל הורדה מהבהב על הפרויקט עד שמבטלים / מסמנים שהורד
+     */
+    signedPlansDownloadReminder: v.optional(v.boolean()),
     /** שדה ישן לתאימות לאחור – לא בשימוש יותר */
     siteOrganizationEntryId: v.optional(v.id("notebookTaskEntries")),
     projectId: v.optional(v.id("projects")),
@@ -167,6 +179,8 @@ export default defineSchema({
   stickyNotes: defineTable({
     text: v.string(),
     completed: v.optional(v.boolean()),
+    /** אינדקסים של תתי־משימות (מופרדות ב־..) שסומנו כבוצעו */
+    completedSubtasks: v.optional(v.array(v.number())),
     clerkId: v.string(),
     createdAt: v.number(),
   })

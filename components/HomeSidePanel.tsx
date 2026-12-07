@@ -1,9 +1,9 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import {
   Building2,
+  Download,
   Globe,
   Mail,
   MapPinned,
@@ -15,8 +15,17 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { type MouseEvent, useEffect, useMemo, useState } from "react";
+import { AuthGateMessage, useAuthGate } from "@/components/AuthGateMessage";
 import { CopyEmailButton } from "@/components/CopyEmailButton";
 import { useNotebookFocus } from "@/components/NotebookFocusContext";
+import {
+  SIGNED_PROTOCOL_STATUS,
+  SignedPlansDownloadPrompt,
+} from "@/components/SignedPlansDownloadPrompt";
+import {
+  SiteOrgUpdatePrompt,
+  TRAFFIC_DEPT_SIGNATURE_STATUS,
+} from "@/components/SiteOrgUpdatePrompt";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -80,16 +89,38 @@ type TaskItem = {
   description: string;
   status?: string;
   needsSiteOrganization?: boolean;
+  siteOrganizationInDrawing?: boolean;
+  siteOrganizationUpdatePending?: boolean;
+  signedPlansDownloadReminder?: boolean;
   projectId?: Id<"projects">;
 };
 
+const SITE_ORG_REQUIRED_BG = "#FCBAAC";
+const SITE_ORG_IN_DRAWING_BG = "#FEF9C3";
+
+function getSiteOrganizationBackground(task: {
+  needsSiteOrganization?: boolean;
+  siteOrganizationInDrawing?: boolean;
+}): string | undefined {
+  if (task.needsSiteOrganization) return SITE_ORG_REQUIRED_BG;
+  if (task.siteOrganizationInDrawing) return SITE_ORG_IN_DRAWING_BG;
+  return undefined;
+}
+
+function siteOrgPendingClass(task: { siteOrganizationUpdatePending?: boolean }): string {
+  return task.siteOrganizationUpdatePending === true ? "site-org-pending-blink" : "";
+}
+
 export function HomeSidePanel() {
-  const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
-  const { isAuthenticated, isLoading: isConvexAuthLoading } = useConvexAuth();
+  const { isLoading: isAuthLoading, needsSignIn, timedOut, isAuthenticated } = useAuthGate();
   const { focusTaskId, clearFocus } = useNotebookFocus();
   const tasks = useQuery(api.notebookTasks.listForUser, isAuthenticated ? {} : "skip");
   const openEntryTaskIds = useQuery(
     api.notebookTaskEntries.taskIdsWithOpenEntries,
+    isAuthenticated ? {} : "skip"
+  );
+  const projectsWithOpenTasks = useQuery(
+    api.notebookTaskEntries.listProjectsWithTasks,
     isAuthenticated ? {} : "skip"
   );
   const addTask = useMutation(api.notebookTasks.add);
@@ -98,6 +129,10 @@ export function HomeSidePanel() {
   const updateDescription = useMutation(api.notebookTasks.updateDescription);
   const updateStatus = useMutation(api.notebookTasks.updateStatus);
   const setNeedsSiteOrganization = useMutation(api.notebookTasks.setNeedsSiteOrganization);
+  const setSiteOrganizationBulk = useMutation(api.notebookTasks.setSiteOrganizationBulk);
+  const clearSignedPlansDownloadReminder = useMutation(
+    api.notebookTasks.clearSignedPlansDownloadReminder
+  );
   const addTaskEntry = useMutation(api.notebookTaskEntries.add);
   const updateTaskEntry = useMutation(api.notebookTaskEntries.update);
   const setEntryCompleted = useMutation(api.notebookTaskEntries.setCompleted);
@@ -116,6 +151,12 @@ export function HomeSidePanel() {
   const [saving, setSaving] = useState(false);
   const [siteOrgPromptTaskId, setSiteOrgPromptTaskId] = useState<Id<"notebookTasks"> | null>(null);
   const [savingSiteOrg, setSavingSiteOrg] = useState(false);
+  const [siteOrgUpdatePromptTaskId, setSiteOrgUpdatePromptTaskId] =
+    useState<Id<"notebookTasks"> | null>(null);
+  const [signedPlansPromptTaskId, setSignedPlansPromptTaskId] =
+    useState<Id<"notebookTasks"> | null>(null);
+  const [pendingSignedPlansAfterSiteOrg, setPendingSignedPlansAfterSiteOrg] =
+    useState<Id<"notebookTasks"> | null>(null);
   const [isListEditMode, setIsListEditMode] = useState(false);
   const [selectedListIds, setSelectedListIds] = useState<Id<"notebookTasks">[]>([]);
   const [editingListTaskId, setEditingListTaskId] = useState<Id<"notebookTasks"> | null>(null);
@@ -236,6 +277,8 @@ export function HomeSidePanel() {
   } | null>(null);
 
   const [statusesOverviewOpen, setStatusesOverviewOpen] = useState(false);
+  const [statusesTab, setStatusesTab] = useState<"all" | "tasks" | "siteOrg">("all");
+  const [openedFromStatuses, setOpenedFromStatuses] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   // סנכרון משימה נבחרת אחרי עדכון מהשרת
@@ -251,20 +294,26 @@ export function HomeSidePanel() {
       fresh.status !== selectedTask.status ||
       fresh.name !== selectedTask.name ||
       fresh.projectId !== selectedTask.projectId ||
-      fresh.needsSiteOrganization !== selectedTask.needsSiteOrganization
+      fresh.needsSiteOrganization !== selectedTask.needsSiteOrganization ||
+      fresh.siteOrganizationInDrawing !== selectedTask.siteOrganizationInDrawing ||
+      fresh.siteOrganizationUpdatePending !== selectedTask.siteOrganizationUpdatePending ||
+      fresh.signedPlansDownloadReminder !== selectedTask.signedPlansDownloadReminder
     ) {
       setSelectedTask(fresh);
     }
   }, [tasks, selectedTask]);
 
   useEffect(() => {
-    if (!isSignedIn) {
+    if (!isAuthenticated) {
       setSelectedTask(null);
       setSiteOrgPromptTaskId(null);
+      setSiteOrgUpdatePromptTaskId(null);
+      setSignedPlansPromptTaskId(null);
+      setPendingSignedPlansAfterSiteOrg(null);
       setPopupOpen(false);
       setStatusesOverviewOpen(false);
     }
-  }, [isSignedIn]);
+  }, [isAuthenticated]);
 
   const handleOpenPopup = () => {
     setSelectedTask(null);
@@ -287,7 +336,11 @@ export function HomeSidePanel() {
     setIsListEditMode(false);
     setSelectedListIds([]);
     setEditingListTaskId(null);
-    setStatusesOverviewOpen((prev) => !prev);
+    setStatusesOverviewOpen((prev) => {
+      const next = !prev;
+      if (next) setStatusesTab("all");
+      return next;
+    });
   };
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -306,6 +359,11 @@ export function HomeSidePanel() {
   })).filter((group) => group.tasks.length > 0);
 
   const tasksWithoutStatus = filteredTasks.filter((t) => !t.status);
+
+  const siteOrgRequiredTasks = filteredTasks.filter((t) => t.needsSiteOrganization === true);
+  const siteOrgInDrawingTasks = filteredTasks.filter(
+    (t) => t.siteOrganizationInDrawing === true && t.needsSiteOrganization !== true
+  );
 
   const handleClosePopup = () => {
     setPopupOpen(false);
@@ -343,7 +401,9 @@ export function HomeSidePanel() {
         needsSiteOrganization: true,
       });
       setSelectedTask((prev) =>
-        prev?._id === promptTaskId ? { ...prev, needsSiteOrganization: true } : prev
+        prev?._id === promptTaskId
+          ? { ...prev, needsSiteOrganization: true, siteOrganizationInDrawing: false }
+          : prev
       );
       setSiteOrgPromptTaskId(null);
     } catch {
@@ -353,9 +413,10 @@ export function HomeSidePanel() {
     }
   };
 
-  const handleSelectTask = (task: TaskItem) => {
+  const handleSelectTask = (task: TaskItem, options?: { fromStatuses?: boolean }) => {
     setPopupOpen(false);
     setStatusesOverviewOpen(false);
+    setOpenedFromStatuses(options?.fromStatuses === true);
     setHoveredTask(null);
     setStatusMenu(null);
     setIsListEditMode(false);
@@ -426,6 +487,9 @@ export function HomeSidePanel() {
         ...selectedTask,
         description: trimmed,
         needsSiteOrganization: editNeedsSiteOrg,
+        siteOrganizationInDrawing: editNeedsSiteOrg
+          ? false
+          : selectedTask.siteOrganizationInDrawing,
       });
       setIsEditingDescription(false);
       setEditDraft("");
@@ -437,6 +501,7 @@ export function HomeSidePanel() {
 
   const handleCloseSelected = () => {
     setSelectedTask(null);
+    setOpenedFromStatuses(false);
     setIsEditingDescription(false);
     setEditDraft("");
     setEditNeedsSiteOrg(false);
@@ -456,6 +521,11 @@ export function HomeSidePanel() {
     setContactName("");
     setContactPhone("");
     setContactEmail("");
+  };
+
+  const handleBackToStatuses = () => {
+    handleCloseSelected();
+    setStatusesOverviewOpen(true);
   };
 
   const resetContactForm = () => {
@@ -741,8 +811,38 @@ export function HomeSidePanel() {
   };
 
   const handleSelectStatus = async (taskId: Id<"notebookTasks">, status: string) => {
+    const previousStatus = (tasks ?? []).find((t) => t._id === taskId)?.status;
     await updateStatus({ id: taskId, status });
     setStatusMenu(null);
+
+    const leavingTraffic =
+      previousStatus === TRAFFIC_DEPT_SIGNATURE_STATUS && status !== TRAFFIC_DEPT_SIGNATURE_STATUS;
+    const enteringSignedProtocol =
+      previousStatus !== SIGNED_PROTOCOL_STATUS && status === SIGNED_PROTOCOL_STATUS;
+
+    if (leavingTraffic) {
+      setSiteOrgUpdatePromptTaskId(taskId);
+      if (enteringSignedProtocol) {
+        setPendingSignedPlansAfterSiteOrg(taskId);
+      }
+    } else if (enteringSignedProtocol) {
+      setSignedPlansPromptTaskId(taskId);
+    }
+  };
+
+  const handleClearSignedPlansReminder = async (taskId: Id<"notebookTasks">) => {
+    await clearSignedPlansDownloadReminder({ id: taskId });
+    if (selectedTask?._id === taskId) {
+      setSelectedTask({ ...selectedTask, signedPlansDownloadReminder: false });
+    }
+  };
+
+  const closeSiteOrgUpdatePrompt = () => {
+    setSiteOrgUpdatePromptTaskId(null);
+    if (pendingSignedPlansAfterSiteOrg) {
+      setSignedPlansPromptTaskId(pendingSignedPlansAfterSiteOrg);
+      setPendingSignedPlansAfterSiteOrg(null);
+    }
   };
 
   const handleToggleListEditMode = () => {
@@ -817,6 +917,9 @@ export function HomeSidePanel() {
           name: trimmedName,
           description: trimmedDescription,
           needsSiteOrganization: listEditNeedsSiteOrg,
+          siteOrganizationInDrawing: listEditNeedsSiteOrg
+            ? false
+            : selectedTask.siteOrganizationInDrawing,
         });
       }
       handleCancelListEdit();
@@ -845,6 +948,21 @@ export function HomeSidePanel() {
     }
     setSelectedListIds([]);
     setIsListEditMode(false);
+  };
+
+  const handleSetSelectedSiteOrganization = async (state: "required" | "inDrawing") => {
+    if (selectedListIds.length === 0) return;
+    const ids = [...selectedListIds];
+    await setSiteOrganizationBulk({ ids, state });
+    if (selectedTask && ids.includes(selectedTask._id)) {
+      setSelectedTask({
+        ...selectedTask,
+        needsSiteOrganization: state === "required",
+        siteOrganizationInDrawing: state === "inDrawing",
+        siteOrganizationUpdatePending:
+          state === "inDrawing" ? false : selectedTask.siteOrganizationUpdatePending,
+      });
+    }
   };
 
   return (
@@ -920,8 +1038,8 @@ export function HomeSidePanel() {
 
           {isListEditMode && selectedListIds.length > 0 && !editingListTaskId && (
             <div className="flex flex-row items-center justify-between gap-2 rounded-xl border border-black/20 bg-white/70 px-3 py-2">
-              <span className="text-sm text-black/70">נבחרו {selectedListIds.length}</span>
-              <div className="flex flex-row items-center gap-2">
+              <span className="text-sm text-black/70 shrink-0">נבחרו {selectedListIds.length}</span>
+              <div className="flex flex-row flex-wrap items-center justify-end gap-2">
                 {selectedListIds.length === 1 && (
                   <button
                     type="button"
@@ -938,18 +1056,32 @@ export function HomeSidePanel() {
                 >
                   מחק
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSetSelectedSiteOrganization("required")}
+                  className="rounded-2xl border-2 border-black bg-transparent text-black text-xs font-medium px-3 py-1 hover:bg-black/5"
+                  title="נדרש ארגון אתר"
+                  style={{ backgroundColor: SITE_ORG_REQUIRED_BG }}
+                >
+                  א״א נדרש
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSetSelectedSiteOrganization("inDrawing")}
+                  className="rounded-2xl border-2 border-black text-black text-xs font-medium px-3 py-1 hover:opacity-90"
+                  title="ארגון אתר בשרטוט – תוכנית נשלחה, ממתינים לקבלה"
+                  style={{ backgroundColor: SITE_ORG_IN_DRAWING_BG }}
+                >
+                  א״א בשרטוט
+                </button>
               </div>
             </div>
           )}
         </div>
         <div className="flex flex-col gap-2 overflow-auto" dir="ltr">
           <div className="flex flex-col gap-2" dir="rtl">
-            {!isAuthLoaded || isConvexAuthLoading ? (
-              <p className="text-black/60 text-sm text-center py-2">טוען...</p>
-            ) : !isSignedIn || !isAuthenticated ? (
-              <p className="text-black/60 text-sm text-center py-2">
-                יש להתחבר כדי לראות את המחברת
-              </p>
+            {isAuthLoading || needsSignIn || timedOut ? (
+              <AuthGateMessage signedOutMessage="יש להתחבר כדי לראות את המחברת" />
             ) : tasks === undefined ? (
               <p className="text-black/60 text-sm text-center py-2">טוען...</p>
             ) : tasks.length === 0 ? (
@@ -962,6 +1094,8 @@ export function HomeSidePanel() {
                 const statusColor = getStatusColor(task.status);
                 const isChecked = selectedListIds.includes(task._id);
                 const isEditing = editingListTaskId === task._id;
+                const siteOrgBg = getSiteOrganizationBackground(task);
+                const pendingBlink = siteOrgPendingClass(task);
 
                 if (isEditing) {
                   return (
@@ -1053,8 +1187,8 @@ export function HomeSidePanel() {
                               ? "border-black"
                               : "border-black/30 hover:opacity-90"
                         } ${
-                          task.needsSiteOrganization
-                            ? ""
+                          siteOrgBg
+                            ? pendingBlink
                             : isListEditMode && isChecked
                               ? "bg-white"
                               : isDetailSelected
@@ -1062,31 +1196,58 @@ export function HomeSidePanel() {
                                 : "bg-white/50 hover:bg-white/80"
                         }`}
                         style={
-                          task.needsSiteOrganization ? { backgroundColor: "#FCBAAC" } : undefined
+                          siteOrgBg && !pendingBlink ? { backgroundColor: siteOrgBg } : undefined
                         }
                         aria-label={
-                          task.needsSiteOrganization
-                            ? `משימה: ${task.name}, נדרש ארגון אתר`
-                            : `משימה: ${task.name}`
+                          task.siteOrganizationUpdatePending
+                            ? `משימה: ${task.name}, ממתין לשליחת עדכון לארגון אתר`
+                            : task.needsSiteOrganization
+                              ? `משימה: ${task.name}, נדרש ארגון אתר`
+                              : task.siteOrganizationInDrawing
+                                ? `משימה: ${task.name}, ארגון אתר בשרטוט`
+                                : `משימה: ${task.name}`
                         }
                       >
                         <span className="text-black font-semibold text-sm truncate block">
                           *{task.name}
                         </span>
                       </button>
-                      {!isListEditMode && openEntryTaskIdSet.has(task._id) && (
-                        <span
-                          className="pointer-events-none absolute top-0.5 left-0.5 z-10 drop-shadow-sm"
-                          title="יש משימות פתוחות"
-                          role="img"
-                          aria-label="יש משימות פתוחות בפרויקט זה"
-                        >
-                          <TriangleAlert
-                            className="size-5 fill-amber-500 text-amber-800 stroke-[2.5]"
-                            aria-hidden={true}
-                          />
-                        </span>
-                      )}
+                      {!isListEditMode &&
+                        (openEntryTaskIdSet.has(task._id) ||
+                          task.signedPlansDownloadReminder === true) && (
+                          <div className="absolute top-0.5 left-0.5 z-10 flex flex-row items-center gap-0.5 drop-shadow-sm">
+                            {openEntryTaskIdSet.has(task._id) && (
+                              <span
+                                className="pointer-events-none"
+                                title="יש משימות פתוחות"
+                                role="img"
+                                aria-label="יש משימות פתוחות בפרויקט זה"
+                              >
+                                <TriangleAlert
+                                  className="size-5 fill-amber-500 text-amber-800 stroke-[2.5]"
+                                  aria-hidden={true}
+                                />
+                              </span>
+                            )}
+                            {task.signedPlansDownloadReminder === true && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleClearSignedPlansReminder(task._id);
+                                }}
+                                className="rounded-md p-0.5 hover:bg-black/10 signed-plans-download-blink"
+                                title="תוכניות חתומות להורדה – לחצו לביטול אחרי ההורדה"
+                                aria-label={`הזכר להוריד תוכניות חתומות עבור ${task.name}. לחצו לביטול`}
+                              >
+                                <Download
+                                  className="size-5 text-blue-700 stroke-[2.5]"
+                                  aria-hidden={true}
+                                />
+                              </button>
+                            )}
+                          </div>
+                        )}
                     </div>
                     {!isListEditMode && (
                       <button
@@ -1163,84 +1324,224 @@ export function HomeSidePanel() {
           aria-label="משימות לפי סטטוס"
           role="dialog"
         >
-          <div className="flex flex-row items-center justify-between gap-2 shrink-0">
-            <h3 className="text-xl font-semibold text-black">סטטוסים</h3>
+          <div className="relative flex flex-row items-center justify-center gap-2 shrink-0">
+            <h3 className="text-xl font-semibold text-black text-center">סטטוסים</h3>
             <button
               type="button"
               onClick={() => setStatusesOverviewOpen(false)}
-              className="text-black/70 hover:text-black text-sm shrink-0"
+              className="absolute left-0 text-black/70 hover:text-black text-sm shrink-0"
               aria-label="סגור סטטוסים"
             >
               ✕
             </button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-auto flex flex-col gap-4" dir="rtl">
-            {tasksByStatus.length === 0 && tasksWithoutStatus.length === 0 ? (
-              <p className="text-black/60 text-sm text-center py-2">אין עדיין משימות עם סטטוס</p>
-            ) : (
-              <>
-                {tasksByStatus.map((group) => (
-                  <section key={group.status} className="flex flex-col gap-2">
-                    <div className="flex flex-row items-center gap-2">
-                      <span
-                        className="inline-block w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
-                        style={{ backgroundColor: group.color ?? "transparent" }}
-                        aria-hidden="true"
-                      />
-                      <h4 className="text-sm font-semibold text-black">
-                        {group.status}
-                        <span className="text-black/50 font-normal"> ({group.tasks.length})</span>
-                      </h4>
-                    </div>
-                    <ul className="flex flex-col gap-1.5 pr-1">
-                      {group.tasks.map((task) => (
-                        <li key={task._id}>
-                          <button
-                            type="button"
-                            onClick={() => handleSelectTask(task)}
-                            className="w-full text-right rounded-xl border border-black/20 bg-white/70 px-3 py-2 text-sm font-medium text-black hover:bg-white transition-colors"
-                          >
-                            *{task.name}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
+          <div
+            className="flex flex-row gap-1.5 shrink-0"
+            role="tablist"
+            aria-label="סינון תצוגת סטטוסים"
+            dir="rtl"
+          >
+            {(
+              [
+                { id: "all" as const, label: "הכל" },
+                { id: "tasks" as const, label: "משימות" },
+                { id: "siteOrg" as const, label: "ארגון אתר" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={statusesTab === tab.id}
+                onClick={() => setStatusesTab(tab.id)}
+                className={`flex-1 rounded-2xl border-2 border-black text-xs font-medium px-2 py-1.5 transition-colors ${
+                  statusesTab === tab.id
+                    ? "bg-black text-white"
+                    : "bg-transparent text-black hover:bg-black/5"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-                {tasksWithoutStatus.length > 0 && (
-                  <section className="flex flex-col gap-2">
-                    <div className="flex flex-row items-center gap-2">
-                      <span
-                        className="inline-block w-3.5 h-3.5 rounded-full border border-black/20 shrink-0 bg-transparent"
-                        aria-hidden="true"
-                      />
+          <div className="flex-1 min-h-0 overflow-auto flex flex-col gap-4" dir="rtl">
+            {statusesTab === "all" &&
+              (tasksByStatus.length === 0 && tasksWithoutStatus.length === 0 ? (
+                <p className="text-black/60 text-sm text-center py-2">אין עדיין משימות עם סטטוס</p>
+              ) : (
+                <>
+                  {tasksByStatus.map((group) => (
+                    <section key={group.status} className="flex flex-col gap-2">
+                      <div className="flex flex-row items-center gap-2">
+                        <span
+                          className="inline-block w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                          style={{ backgroundColor: group.color ?? "transparent" }}
+                          aria-hidden="true"
+                        />
+                        <h4 className="text-sm font-semibold text-black">
+                          {group.status}
+                          <span className="text-black/50 font-normal"> ({group.tasks.length})</span>
+                        </h4>
+                      </div>
+                      <ul className="flex flex-col gap-1.5 pr-1">
+                        {group.tasks.map((task) => (
+                          <li key={task._id}>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectTask(task, { fromStatuses: true })}
+                              className="w-full text-right rounded-xl border border-black/20 bg-white/70 px-3 py-2 text-sm font-medium text-black hover:bg-white transition-colors"
+                            >
+                              *{task.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+
+                  {tasksWithoutStatus.length > 0 && (
+                    <section className="flex flex-col gap-2">
+                      <div className="flex flex-row items-center gap-2">
+                        <span
+                          className="inline-block w-3.5 h-3.5 rounded-full border border-black/20 shrink-0 bg-transparent"
+                          aria-hidden="true"
+                        />
+                        <h4 className="text-sm font-semibold text-black">
+                          ללא סטטוס
+                          <span className="text-black/50 font-normal">
+                            {" "}
+                            ({tasksWithoutStatus.length})
+                          </span>
+                        </h4>
+                      </div>
+                      <ul className="flex flex-col gap-1.5 pr-1">
+                        {tasksWithoutStatus.map((task) => (
+                          <li key={task._id}>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectTask(task, { fromStatuses: true })}
+                              className="w-full text-right rounded-xl border border-black/20 bg-white/70 px-3 py-2 text-sm font-medium text-black hover:bg-white transition-colors"
+                            >
+                              *{task.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                </>
+              ))}
+
+            {statusesTab === "tasks" &&
+              (projectsWithOpenTasks === undefined ? (
+                <p className="text-black/60 text-sm text-center py-2">טוען...</p>
+              ) : projectsWithOpenTasks.length === 0 ? (
+                <p className="text-black/60 text-sm text-center py-2">
+                  אין פרויקטים עם משימות פתוחות
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {projectsWithOpenTasks.map((project) => {
+                    const task = (tasks ?? []).find((t) => t._id === project.taskId);
+                    return (
+                      <li
+                        key={project.taskId}
+                        className="rounded-xl border border-black/20 bg-white/70 px-3 py-2.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (task) handleSelectTask(task, { fromStatuses: true });
+                          }}
+                          className="w-full text-right font-bold text-sm text-black hover:underline mb-1.5"
+                        >
+                          *{project.projectName}
+                        </button>
+                        <ul className="flex flex-col gap-1 pr-1">
+                          {project.tasks.map((openTask) => (
+                            <li
+                              key={`${openTask.entryId}:${openTask.subtaskIndex ?? "all"}`}
+                              className="text-sm text-black/80"
+                            >
+                              • {openTask.text}
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ))}
+
+            {statusesTab === "siteOrg" &&
+              (siteOrgRequiredTasks.length === 0 && siteOrgInDrawingTasks.length === 0 ? (
+                <p className="text-black/60 text-sm text-center py-2">
+                  אין פרויקטים בארגון אתר כרגע
+                </p>
+              ) : (
+                <>
+                  {siteOrgRequiredTasks.length > 0 && (
+                    <section className="flex flex-col gap-2">
                       <h4 className="text-sm font-semibold text-black">
-                        ללא סטטוס
+                        א״א נדרש
                         <span className="text-black/50 font-normal">
                           {" "}
-                          ({tasksWithoutStatus.length})
+                          ({siteOrgRequiredTasks.length})
                         </span>
                       </h4>
-                    </div>
-                    <ul className="flex flex-col gap-1.5 pr-1">
-                      {tasksWithoutStatus.map((task) => (
-                        <li key={task._id}>
-                          <button
-                            type="button"
-                            onClick={() => handleSelectTask(task)}
-                            className="w-full text-right rounded-xl border border-black/20 bg-white/70 px-3 py-2 text-sm font-medium text-black hover:bg-white transition-colors"
-                          >
-                            *{task.name}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-              </>
-            )}
+                      <ul className="flex flex-col gap-1.5 pr-1">
+                        {siteOrgRequiredTasks.map((task) => {
+                          const pendingBlink = siteOrgPendingClass(task);
+                          return (
+                            <li key={task._id}>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectTask(task, { fromStatuses: true })}
+                                className={`w-full text-right rounded-xl border border-black/20 px-3 py-2 text-sm font-medium text-black hover:opacity-90 transition-opacity ${pendingBlink}`}
+                                style={
+                                  pendingBlink
+                                    ? undefined
+                                    : { backgroundColor: SITE_ORG_REQUIRED_BG }
+                                }
+                              >
+                                *{task.name}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  )}
+
+                  {siteOrgInDrawingTasks.length > 0 && (
+                    <section className="flex flex-col gap-2">
+                      <h4 className="text-sm font-semibold text-black">
+                        א״א בשרטוט
+                        <span className="text-black/50 font-normal">
+                          {" "}
+                          ({siteOrgInDrawingTasks.length})
+                        </span>
+                      </h4>
+                      <ul className="flex flex-col gap-1.5 pr-1">
+                        {siteOrgInDrawingTasks.map((task) => (
+                          <li key={task._id}>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectTask(task, { fromStatuses: true })}
+                              className="w-full text-right rounded-xl border border-black/20 px-3 py-2 text-sm font-medium text-black hover:opacity-90 transition-opacity"
+                              style={{ backgroundColor: SITE_ORG_IN_DRAWING_BG }}
+                            >
+                              *{task.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                </>
+              ))}
           </div>
         </div>
       )}
@@ -1274,10 +1575,10 @@ export function HomeSidePanel() {
         </div>
       )}
 
-      {/* תצוגת תיאור בלחיצה + עריכה + משימות נוספות */}
+      {/* תצוגת תיאור בלחיצה + עריכה + משימות נוספות (מתחת לחלונית כל המשימות כשהיא פתוחה) */}
       {selectedTask && (
         <div
-          className="fixed top-[10.5rem] bottom-4 z-30 w-[28vw] min-w-[240px] max-w-[380px] rounded-2xl border-2 border-black p-5 flex flex-col gap-3 bg-white/95 shadow-lg overflow-hidden"
+          className="fixed top-[10.5rem] bottom-4 z-40 w-[28vw] min-w-[240px] max-w-[380px] rounded-2xl border-2 border-black p-5 flex flex-col gap-3 bg-white/95 shadow-lg overflow-hidden"
           style={{ right: "calc(min(30vw, 380px) + 2rem)" }}
           aria-label={`תיאור המשימה ${selectedTask.name}`}
           role="dialog"
@@ -1304,6 +1605,16 @@ export function HomeSidePanel() {
               )}
             </div>
             <div className="flex flex-row items-center gap-2 shrink-0">
+              {openedFromStatuses && (
+                <button
+                  type="button"
+                  onClick={handleBackToStatuses}
+                  className="rounded-2xl border-2 border-black bg-transparent text-black text-xs font-medium px-3 py-1 hover:bg-black/5"
+                  aria-label="חזור לרשימת סטטוסים"
+                >
+                  חזור
+                </button>
+              )}
               {!isEditingDescription && (
                 <button
                   type="button"
@@ -2024,6 +2335,36 @@ export function HomeSidePanel() {
             </div>
           </div>
         </div>
+      )}
+
+      {siteOrgUpdatePromptTaskId && (
+        <SiteOrgUpdatePrompt
+          taskId={siteOrgUpdatePromptTaskId}
+          onClose={closeSiteOrgUpdatePrompt}
+          onAnswered={(answer) => {
+            if (selectedTask?._id !== siteOrgUpdatePromptTaskId) return;
+            setSelectedTask({
+              ...selectedTask,
+              needsSiteOrganization: answer === "notSent",
+              siteOrganizationInDrawing: answer === "sent",
+              siteOrganizationUpdatePending: answer === "notSent",
+            });
+          }}
+        />
+      )}
+
+      {signedPlansPromptTaskId && (
+        <SignedPlansDownloadPrompt
+          taskId={signedPlansPromptTaskId}
+          onClose={() => setSignedPlansPromptTaskId(null)}
+          onAnswered={(answer) => {
+            if (selectedTask?._id !== signedPlansPromptTaskId) return;
+            setSelectedTask({
+              ...selectedTask,
+              signedPlansDownloadReminder: answer === "remind",
+            });
+          }}
+        />
       )}
 
       {popupOpen && (
