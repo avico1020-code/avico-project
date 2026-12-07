@@ -13,12 +13,19 @@ import {
   User,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { CopyEmailButton } from "@/components/CopyEmailButton";
 import { MiscWorksPanel } from "@/components/MiscWorksPanel";
 import { OutlookEventsPanel } from "@/components/OutlookEventsPanel";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+
+const SurveyMapModal = dynamic(
+  () =>
+    import("@/components/survey-map/SurveyMapModal").then((m) => m.SurveyMapModal),
+  { ssr: false }
+);
 
 const cream = "#FFFDF7";
 const filledIconClass = "size-4 shrink-0 text-black fill-black stroke-black";
@@ -677,31 +684,7 @@ export function OfficeContactsPanel() {
       <MiscWorksPanel open={miscWorksOpen} onClose={closeMiscWorks} />
       <ReviewPanel open={reviewOpen} onClose={closeReview} />
 
-      {mapOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-6">
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/40"
-            aria-label="סגור מפת גושים"
-            onClick={() => setMapOpen(false)}
-          />
-          <div
-            className="relative max-h-[90vh] max-w-[min(90vw,720px)] rounded-2xl border-2 border-black bg-white p-3 shadow-lg"
-            role="dialog"
-            aria-modal="true"
-            aria-label="מפת גושים"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setMapOpen(false);
-            }}
-          >
-            <img
-              src="/gushim-map.png"
-              alt="מפת גושים"
-              className="max-h-[calc(90vh-1.5rem)] w-auto max-w-full object-contain"
-            />
-          </div>
-        </div>
-      )}
+      <SurveyMapModal open={mapOpen} onClose={() => setMapOpen(false)} />
 
       {engineerDetailsOpen && (
         <aside

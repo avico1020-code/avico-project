@@ -108,3 +108,13 @@ body {
 .signed-plans-download-blink {
   animation: signed-plans-download-blink 1s ease-in-out infinite;
 }
+
+/* תוויות מספר ריבוע על מפת Leaflet */
+.survey-tile-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-weight: 700;
+  font-size: 11px;
+  color: #0f172a;
+}
