@@ -8,19 +8,22 @@ const cream = "#FFFDF7";
 
 export default function Home() {
   return (
-    <div className="min-h-screen p-8" style={{ backgroundColor: cream }}>
+    <div className="min-h-screen p-3 md:p-8" style={{ backgroundColor: cream }}>
       <TopBar />
 
-      {/* יישור: left-4 כמו כפתור אנשי קשר, right-4 כמו חלונית מחברת */}
-      <div className="mt-3 mb-2 w-[calc(100%+2rem)] -mx-4">
+      {/* סרגל משימות פתוחות – למחשב בלבד */}
+      <div className="mt-3 mb-2 hidden w-[calc(100%+2rem)] -mx-4 md:block">
         <OpenTasksTicker />
       </div>
 
-      <main className="w-full pt-4 pr-[calc(2*min(30vw,380px)+3.5rem)] flex flex-col items-center" />
+      <main className="hidden w-full pt-4 pr-[calc(2*min(30vw,380px)+3.5rem)] flex-col items-center md:flex" />
 
+      {/* במובייל: מחברת בלבד להוספת משימות בפגישות */}
       <HomeSidePanel />
-      <NotesPanel />
-      <OfficeContactsPanel />
+      <div className="hidden md:contents">
+        <NotesPanel />
+        <OfficeContactsPanel />
+      </div>
     </div>
   );
 }

@@ -212,17 +212,18 @@ export function HomeSidePanel() {
     );
     setQrLoading(true);
 
+    const isPhoneReachable = (origin: string) => {
+      try {
+        const host = new URL(origin).hostname;
+        return host !== "localhost" && host !== "127.0.0.1" && host !== "::1";
+      } catch {
+        return false;
+      }
+    };
+
     const buildNotebookUrl = async () => {
       try {
-        const configured = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
-        if (configured && configured.length > 0) {
-          if (!cancelled) {
-            setNotebookUrl(`${configured}/?notebook=1`);
-            setQrSource("env");
-          }
-          return;
-        }
-
+        // תמיד שואלים את השרת — הוא מעדיף מנהרה/LAN ולא localhost מ-.env
         const controller = new AbortController();
         const timeoutId = window.setTimeout(() => controller.abort(), 4000);
         const res = await fetch("/api/dev-lan", { signal: controller.signal });
@@ -233,10 +234,17 @@ export function HomeSidePanel() {
             origin?: string;
             source?: "env" | "tunnel" | "lan";
           };
-          if (data.origin && !cancelled) {
+          if (data.origin && isPhoneReachable(data.origin) && !cancelled) {
             setNotebookUrl(`${data.origin}/?notebook=1`);
             setQrSource(data.source ?? "lan");
+            return;
           }
+        }
+
+        const configured = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
+        if (configured && isPhoneReachable(configured) && !cancelled) {
+          setNotebookUrl(`${configured}/?notebook=1`);
+          setQrSource("env");
         }
       } catch {
         // נשארים עם ה-fallback שכבר הוצג
@@ -968,7 +976,7 @@ export function HomeSidePanel() {
   return (
     <>
       <aside
-        className="fixed right-4 top-[10.5rem] bottom-4 w-[30vw] min-w-[220px] max-w-[380px] rounded-2xl border-2 border-black p-5 flex flex-col overflow-hidden"
+        className="fixed z-20 flex flex-col overflow-hidden rounded-2xl border-2 border-black p-3 max-md:inset-x-3 max-md:top-14 max-md:bottom-3 max-md:w-auto max-md:min-w-0 max-md:max-w-none md:right-4 md:top-[10.5rem] md:bottom-4 md:w-[30vw] md:min-w-[220px] md:max-w-[380px] md:p-5"
         style={{ backgroundColor: cream }}
         aria-label="מחברת"
       >
@@ -978,7 +986,7 @@ export function HomeSidePanel() {
             <button
               type="button"
               onClick={() => setQrOpen(true)}
-              className="w-9 h-9 rounded-full border-2 border-black bg-transparent text-black flex items-center justify-center hover:bg-black/5 transition-colors shrink-0"
+              className="hidden md:flex w-9 h-9 rounded-full border-2 border-black bg-transparent text-black items-center justify-center hover:bg-black/5 transition-colors shrink-0"
               aria-label="ברקוד לטלפון"
               title="ברקוד לטלפון"
             >
@@ -989,7 +997,7 @@ export function HomeSidePanel() {
             <button
               type="button"
               onClick={handleToggleStatusesOverview}
-              className={`rounded-2xl border-2 border-black text-sm font-medium px-3 py-1.5 transition-colors shrink-0 ${
+              className={`rounded-2xl border-2 border-black text-sm font-medium px-3 py-2 md:py-1.5 transition-colors shrink-0 ${
                 statusesOverviewOpen
                   ? "bg-black text-white"
                   : "bg-transparent text-black hover:bg-black/5"
@@ -1007,14 +1015,14 @@ export function HomeSidePanel() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="חיפוש..."
-              className="min-w-0 flex-1 rounded-2xl border-2 border-black bg-transparent text-black text-sm font-medium px-2.5 py-1.5 placeholder:text-black/50 focus:outline-none focus:ring-2 focus:ring-black/20"
+              className="min-w-0 flex-1 rounded-2xl border-2 border-black bg-transparent text-black text-sm font-medium px-2.5 py-2 md:py-1.5 placeholder:text-black/50 focus:outline-none focus:ring-2 focus:ring-black/20"
               aria-label="חיפוש פרויקט במחברת"
               dir="rtl"
             />
             <button
               type="button"
               onClick={handleOpenPopup}
-              className="w-9 h-9 rounded-full border-2 border-black bg-transparent text-black text-xl font-semibold leading-none flex items-center justify-center hover:bg-black/5 transition-colors shrink-0"
+              className="h-11 min-w-11 md:w-9 md:h-9 rounded-full border-2 border-black bg-black text-white md:bg-transparent md:text-black text-2xl md:text-xl font-semibold leading-none flex items-center justify-center hover:bg-black/90 md:hover:bg-black/5 transition-colors shrink-0 px-3 md:px-0"
               aria-label="הוסף פרויקט"
               title="הוסף פרויקט"
             >
@@ -1023,7 +1031,7 @@ export function HomeSidePanel() {
             <button
               type="button"
               onClick={handleToggleListEditMode}
-              className={`w-9 h-9 rounded-full border-2 border-black flex items-center justify-center transition-colors shrink-0 ${
+              className={`w-11 h-11 md:w-9 md:h-9 rounded-full border-2 border-black flex items-center justify-center transition-colors shrink-0 ${
                 isListEditMode
                   ? "bg-black text-white"
                   : "bg-transparent text-black hover:bg-black/5"
@@ -1078,7 +1086,7 @@ export function HomeSidePanel() {
             </div>
           )}
         </div>
-        <div className="flex flex-col gap-2 overflow-auto" dir="ltr">
+        <div className="flex flex-1 min-h-0 flex-col gap-2 overflow-auto" dir="ltr">
           <div className="flex flex-col gap-2" dir="rtl">
             {isAuthLoading || needsSignIn || timedOut ? (
               <AuthGateMessage signedOutMessage="יש להתחבר כדי לראות את המחברת" />
@@ -1180,7 +1188,7 @@ export function HomeSidePanel() {
                           });
                         }}
                         onMouseLeave={() => setHoveredTask(null)}
-                        className={`w-full rounded-xl border px-3 py-2 text-right transition-colors ${
+                        className={`w-full rounded-xl border px-3 py-3 md:py-2 text-right transition-colors ${
                           isListEditMode && isChecked
                             ? "border-black"
                             : isDetailSelected
@@ -1208,7 +1216,7 @@ export function HomeSidePanel() {
                                 : `משימה: ${task.name}`
                         }
                       >
-                        <span className="text-black font-semibold text-sm truncate block">
+                        <span className="text-black font-semibold text-base md:text-sm truncate block">
                           *{task.name}
                         </span>
                       </button>
@@ -1319,8 +1327,8 @@ export function HomeSidePanel() {
       {/* סקירת סטטוסים – משימות לפי סוג פעולה */}
       {statusesOverviewOpen && (
         <div
-          className="fixed top-[10.5rem] bottom-4 z-30 w-[28vw] min-w-[240px] max-w-[380px] rounded-2xl border-2 border-black p-5 flex flex-col gap-3 bg-white/95 shadow-lg overflow-hidden"
-          style={{ right: "calc(min(30vw, 380px) + 2rem)" }}
+          className="fixed z-30 flex flex-col gap-3 overflow-hidden rounded-2xl border-2 border-black bg-white/95 p-4 shadow-lg max-md:inset-x-3 max-md:top-14 max-md:bottom-3 max-md:w-auto max-md:min-w-0 max-md:max-w-none md:top-[10.5rem] md:bottom-4 md:right-[calc(min(30vw,380px)+2rem)] md:w-[28vw] md:min-w-[240px] md:max-w-[380px] md:p-5"
+          style={{ backgroundColor: cream }}
           aria-label="משימות לפי סטטוס"
           role="dialog"
         >
@@ -1546,10 +1554,10 @@ export function HomeSidePanel() {
         </div>
       )}
 
-      {/* תצוגה מהירה בריחוף */}
+      {/* תצוגה מהירה בריחוף – למחשב בלבד */}
       {hoveredTask && !selectedTask && !popupOpen && !statusMenu && !statusesOverviewOpen && (
         <div
-          className="fixed z-30 max-w-[280px] rounded-xl border-2 border-black bg-white px-3 py-2 shadow-lg pointer-events-none"
+          className="pointer-events-none fixed z-30 hidden max-w-[280px] rounded-xl border-2 border-black bg-white px-3 py-2 shadow-lg md:block"
           style={{
             right: "calc(min(30vw, 380px) + 2.25rem)",
             top: hoveredTask.top,
@@ -1578,8 +1586,8 @@ export function HomeSidePanel() {
       {/* תצוגת תיאור בלחיצה + עריכה + משימות נוספות (מתחת לחלונית כל המשימות כשהיא פתוחה) */}
       {selectedTask && (
         <div
-          className="fixed top-[10.5rem] bottom-4 z-40 w-[28vw] min-w-[240px] max-w-[380px] rounded-2xl border-2 border-black p-5 flex flex-col gap-3 bg-white/95 shadow-lg overflow-hidden"
-          style={{ right: "calc(min(30vw, 380px) + 2rem)" }}
+          className="fixed z-40 flex flex-col gap-3 overflow-hidden rounded-2xl border-2 border-black bg-white/95 p-4 shadow-lg max-md:inset-x-3 max-md:top-14 max-md:bottom-3 max-md:w-auto max-md:min-w-0 max-md:max-w-none md:top-[10.5rem] md:bottom-4 md:right-[calc(min(30vw,380px)+2rem)] md:w-[28vw] md:min-w-[240px] md:max-w-[380px] md:p-5"
+          style={{ backgroundColor: cream }}
           aria-label={`תיאור המשימה ${selectedTask.name}`}
           role="dialog"
         >
@@ -2147,17 +2155,19 @@ export function HomeSidePanel() {
                   value={entryDraft}
                   onChange={(e) => setEntryDraft(e.target.value)}
                   rows={3}
-                  className="w-full resize-y min-h-[3rem] rounded-xl border border-black/20 bg-white px-3 py-2 text-black text-sm placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
+                  className="w-full resize-y min-h-[4rem] rounded-xl border border-black/20 bg-white px-3 py-3 md:py-2 text-base md:text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
                   placeholder={"לדוגמה: לשים גדר כפולה..להציג תמרון לבאגר..להציב אדום לבן"}
+                  // biome-ignore lint/a11y/noAutofocus: mobile meeting flow – jump straight to typing
+                  autoFocus
                 />
                 <p className="text-xs text-black/50">
                   להפרדת תתי־משימות השתמש ב־.. בין כל תת־משימה
                 </p>
-                <div className="flex flex-row justify-end gap-2">
+                <div className="flex flex-row justify-stretch md:justify-end gap-2">
                   <button
                     type="button"
                     onClick={handleCancelAddEntry}
-                    className="rounded-2xl border-2 border-black bg-transparent text-black text-sm font-medium px-3 py-1.5 hover:bg-black/5"
+                    className="flex-1 md:flex-none rounded-2xl border-2 border-black bg-transparent text-black text-sm font-medium px-3 py-3 md:py-1.5 hover:bg-black/5"
                   >
                     ביטול
                   </button>
@@ -2165,7 +2175,7 @@ export function HomeSidePanel() {
                     type="button"
                     onClick={handleSaveEntry}
                     disabled={savingEntry || !entryDraft.trim()}
-                    className="rounded-2xl border-2 border-black bg-black text-white text-sm font-medium px-4 py-1.5 hover:bg-black/90 disabled:opacity-60"
+                    className="flex-1 md:flex-none rounded-2xl border-2 border-black bg-black text-white text-sm font-medium px-4 py-3 md:py-1.5 hover:bg-black/90 disabled:opacity-60"
                   >
                     {savingEntry ? "שומר..." : "שמור"}
                   </button>
@@ -2173,19 +2183,30 @@ export function HomeSidePanel() {
               </div>
             )}
 
-            <div className="flex flex-col gap-2 pt-1">
+            <div className="flex flex-col gap-2 pt-1 pb-16 md:pb-0">
               <div className="flex flex-row items-center gap-2" dir="rtl">
                 <h4 className="text-sm font-semibold text-black/70">משימות</h4>
                 <button
                   type="button"
                   onClick={handleStartAddEntry}
-                  className="w-9 h-9 rounded-full border-2 border-black bg-transparent text-black text-xl font-semibold leading-none flex items-center justify-center hover:bg-black/5 transition-colors"
+                  className="hidden md:flex w-9 h-9 rounded-full border-2 border-black bg-transparent text-black text-xl font-semibold leading-none items-center justify-center hover:bg-black/5 transition-colors"
                   aria-label="הוסף משימה לתיאור"
                   title="הוסף משימה"
                 >
                   +
                 </button>
               </div>
+              {/* כפתור בולט במובייל להוספת משימה בפגישות */}
+              {!isAddingEntry && (
+                <button
+                  type="button"
+                  onClick={handleStartAddEntry}
+                  className="md:hidden w-full rounded-2xl border-2 border-black bg-black text-white text-base font-semibold py-3 hover:bg-black/90 transition-colors"
+                  aria-label="הוסף משימה לפרויקט"
+                >
+                  + הוסף משימה
+                </button>
+              )}
               {taskEntries && taskEntries.length > 0 && (
                 <ul className="flex flex-col gap-2">
                   {taskEntries.map((entry) => {
@@ -2369,8 +2390,8 @@ export function HomeSidePanel() {
 
       {popupOpen && (
         <div
-          className="fixed top-[10.5rem] z-30 w-[28vw] min-w-[240px] max-w-[380px] rounded-2xl border-2 border-black p-5 flex flex-col gap-4 bg-white/95 shadow-lg"
-          style={{ right: "calc(min(30vw, 380px) + 2rem)" }}
+          className="fixed z-50 flex flex-col gap-4 overflow-y-auto rounded-2xl border-2 border-black bg-white/95 p-4 shadow-lg max-md:inset-x-3 max-md:top-14 max-md:bottom-3 max-md:w-auto max-md:min-w-0 max-md:max-w-none md:top-[10.5rem] md:bottom-auto md:right-[calc(min(30vw,380px)+2rem)] md:w-[28vw] md:min-w-[240px] md:max-w-[380px] md:p-5"
+          style={{ backgroundColor: cream }}
           aria-label="הוספת משימה חדשה"
           role="dialog"
           aria-modal="true"
@@ -2396,7 +2417,7 @@ export function HomeSidePanel() {
               type="text"
               value={taskName}
               onChange={(e) => setTaskName(e.target.value)}
-              className="w-full rounded-xl border border-black/20 bg-white px-3 py-2 text-black text-sm placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
+              className="w-full rounded-xl border border-black/20 bg-white px-3 py-3 md:py-2 text-base md:text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
               placeholder="לדוגמה: יהודה הלוי 74"
             />
           </div>
@@ -2410,17 +2431,17 @@ export function HomeSidePanel() {
               value={taskDescription}
               onChange={(e) => setTaskDescription(e.target.value)}
               rows={4}
-              className="w-full resize-y min-h-[5rem] rounded-xl border border-black/20 bg-white px-3 py-2 text-black text-sm placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
+              className="w-full resize-y min-h-[5rem] rounded-xl border border-black/20 bg-white px-3 py-3 md:py-2 text-base md:text-sm text-black placeholder:text-black/40 focus:outline-none focus:ring-2 focus:ring-black/20"
               placeholder="לדוגמה: להוסיף הסדר חסימה ולשלוח ללקוח"
             />
           </div>
 
-          <div className="flex flex-row justify-end">
+          <div className="flex flex-row justify-stretch md:justify-end">
             <button
               type="button"
               onClick={handleSave}
               disabled={saving || !taskName.trim() || !taskDescription.trim()}
-              className="rounded-2xl border-2 border-black bg-black text-white font-medium px-4 py-2 hover:bg-black/90 disabled:opacity-60"
+              className="w-full md:w-auto rounded-2xl border-2 border-black bg-black text-white font-medium px-4 py-3 md:py-2 text-base md:text-sm hover:bg-black/90 disabled:opacity-60"
             >
               {saving ? "שומר..." : "שמור"}
             </button>

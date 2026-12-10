@@ -29,12 +29,14 @@ export default function ProfileButton() {
   }, []);
 
   // אחרי טעינת Clerk – אם לא מחוברים, פותחים התחברות אוטומטית פעם אחת
+  // (השהייה קצרה כדי לא לחסום את ה־UI בזמן hydration)
   useEffect(() => {
-    if (!isLoaded || autoOpened) return;
-    if (!isSignedIn) {
+    if (!isLoaded || autoOpened || isSignedIn) return;
+    const timer = window.setTimeout(() => {
       openSignIn();
       setAutoOpened(true);
-    }
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [isLoaded, isSignedIn, autoOpened, openSignIn]);
 
   const handleSignOut = async () => {
@@ -43,7 +45,7 @@ export default function ProfileButton() {
   };
 
   return (
-    <div className="fixed top-4 end-4 z-50" ref={dropdownRef}>
+    <div className="fixed top-2 end-2 z-50 md:top-4 md:end-4" ref={dropdownRef}>
       {isSignedIn && user ? (
         <div className="relative">
           <Button

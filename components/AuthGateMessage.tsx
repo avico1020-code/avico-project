@@ -15,33 +15,37 @@ type AuthGateMessageProps = {
 /**
  * מציג מצב אימות בלי להיתקע לנצח על "טוען...":
  * - לא מחכים ל-Convex כש-Clerk כבר יודע שהמשתמש מנותק
- * - אחרי כמה שניות של תקיעה מציגים הודעת עזרה (Convex לא רץ / אינטרנט)
+ * - אחרי כמה שניות של תקיעה מציגים הודעת עזרה / כפתור התחברות
  */
-export function useAuthGate(timeoutMs = 6000) {
+export function useAuthGate(timeoutMs = 4000) {
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
   const { isAuthenticated, isLoading: isConvexAuthLoading } = useConvexAuth();
   const [timedOut, setTimedOut] = useState(false);
 
   const waitingForClerk = !isAuthLoaded;
   const waitingForConvex = Boolean(isAuthLoaded && isSignedIn && isConvexAuthLoading);
-  const isLoading = waitingForClerk || waitingForConvex;
-  const needsSignIn = Boolean(
-    isAuthLoaded && (!isSignedIn || !isAuthenticated) && !waitingForConvex
-  );
+  const rawLoading = waitingForClerk || waitingForConvex;
 
   useEffect(() => {
-    if (!isLoading) {
+    if (!rawLoading) {
       setTimedOut(false);
       return;
     }
     const timer = window.setTimeout(() => setTimedOut(true), timeoutMs);
     return () => window.clearTimeout(timer);
-  }, [isLoading, timeoutMs]);
+  }, [rawLoading, timeoutMs]);
+
+  const isLoading = rawLoading && !timedOut;
+  const needsSignIn = Boolean(
+    (isAuthLoaded && !isSignedIn) ||
+      (isAuthLoaded && isSignedIn && !isConvexAuthLoading && !isAuthenticated) ||
+      (timedOut && !isAuthenticated)
+  );
 
   return {
     isLoading,
     needsSignIn,
-    timedOut: isLoading && timedOut,
+    timedOut: rawLoading && timedOut,
     isAuthenticated: Boolean(isAuthenticated && isSignedIn),
   };
 }
@@ -58,7 +62,8 @@ export function AuthGateMessage({
       <div className="text-sm text-black/70 text-center py-2 px-2 flex flex-col gap-2 items-center">
         <p>הטעינה לוקחת יותר מדי זמן.</p>
         <p>
-          הריצו <span className="font-semibold">bun run dev:all</span> ואז רעננו את הדף.
+          ודאו שרצים <span className="font-semibold">bunx convex dev</span> ו־
+          <span className="font-semibold">bun dev</span>, ואז רעננו.
         </p>
         <button
           type="button"

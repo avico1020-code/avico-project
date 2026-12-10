@@ -684,7 +684,7 @@ export function OfficeContactsPanel() {
       <MiscWorksPanel open={miscWorksOpen} onClose={closeMiscWorks} />
       <ReviewPanel open={reviewOpen} onClose={closeReview} />
 
-      <SurveyMapModal open={mapOpen} onClose={() => setMapOpen(false)} />
+      {mapOpen ? <SurveyMapModal open={mapOpen} onClose={() => setMapOpen(false)} /> : null}
 
       {engineerDetailsOpen && (
         <aside
