@@ -165,7 +165,7 @@ export async function runStitchPipeline(
 
       if (!estimate) {
         const searchFraction =
-          Math.max(A.fullWidth, A.fullHeight) > 1200 ? 0.7 : 0.85;
+          Math.max(A.gray.fullWidth, A.gray.fullHeight) > 1200 ? 0.7 : 0.85;
         estimate = matchPairNcc(A.gray, B.gray, searchFraction);
       }
 

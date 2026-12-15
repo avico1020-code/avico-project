@@ -294,7 +294,8 @@ export function useImageStitching() {
         type: "stitch",
         requestId,
         images: payload,
-        opencvUrl: `${window.location.origin}/opencv/opencv.js`,
+        // Absolute same-origin URL so Worker importScripts works in prod (not relative to chunk URL)
+        opencvUrl: new URL("/opencv/opencv.js", window.location.origin).href,
       });
     } catch {
       workerRef.current?.terminate();

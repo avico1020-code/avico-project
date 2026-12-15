@@ -6,6 +6,8 @@
     "dev": "next dev -H 127.0.0.1 -p 3000",
     "dev:all": "node scripts/dev-all.mjs",
     "phone": "node scripts/phone-tunnel.mjs",
+    "opencv:copy": "node scripts/copy-opencv.mjs",
+    "prebuild": "node scripts/copy-opencv.mjs --strict",
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "biome lint .",
@@ -19,7 +21,8 @@
     "ultracite": "ultracite",
     "test": "vitest run",
     "test:watch": "vitest",
-    "postinstall": "node scripts/copy-opencv.mjs"
+    "postinstall": "node scripts/copy-opencv.mjs",
+    "vercel-build": "node scripts/copy-opencv.mjs --strict && next build --turbopack"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.33.7",
