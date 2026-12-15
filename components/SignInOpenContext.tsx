@@ -1,7 +1,18 @@
 "use client";
 
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
-import SignInModal from "@/components/SignInModal";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
+import dynamic from "next/dynamic";
+
+const SignInModal = dynamic(() => import("@/components/SignInModal"), {
+  ssr: false,
+});
 
 type SignInOpenContextValue = {
   openSignIn: () => void;
@@ -19,7 +30,8 @@ export function SignInOpenProvider({ children }: { children: ReactNode }) {
   return (
     <SignInOpenContext.Provider value={value}>
       {children}
-      <SignInModal open={open} onOpenChange={setOpen} />
+      {/* נטען רק כשפותחים – מונע תקיעות OAuth/Clerk בטעינת הדף */}
+      {open ? <SignInModal open={open} onOpenChange={setOpen} /> : null}
     </SignInOpenContext.Provider>
   );
 }

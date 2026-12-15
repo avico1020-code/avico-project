@@ -27,6 +27,14 @@ const SurveyMapModal = dynamic(
   { ssr: false }
 );
 
+const ImageStitchingTool = dynamic(
+  () =>
+    import("@/features/image-stitching/components/ImageStitchingTool").then(
+      (m) => m.ImageStitchingTool
+    ),
+  { ssr: false }
+);
+
 const cream = "#FFFDF7";
 const filledIconClass = "size-4 shrink-0 text-black fill-black stroke-black";
 const phoneIconClass = "size-4 shrink-0 text-green-600 fill-green-600 stroke-green-600";
@@ -364,6 +372,7 @@ export function OfficeContactsPanel() {
   const [eventsOpen, setEventsOpen] = useState(false);
   const [miscWorksOpen, setMiscWorksOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [stitchOpen, setStitchOpen] = useState(false);
   const [isAddingEngineer, setIsAddingEngineer] = useState(false);
   const [engineerName, setEngineerName] = useState("");
   const [engineerEmail, setEngineerEmail] = useState("");
@@ -399,6 +408,10 @@ export function OfficeContactsPanel() {
 
   const closeReview = () => {
     setReviewOpen(false);
+  };
+
+  const closeStitch = () => {
+    setStitchOpen(false);
   };
 
   const handleSaveEngineer = async () => {
@@ -539,6 +552,7 @@ export function OfficeContactsPanel() {
               closeEvents();
               closeMiscWorks();
               closeReview();
+              closeStitch();
               setPanelOpen(true);
             }
           }}
@@ -563,6 +577,7 @@ export function OfficeContactsPanel() {
                 closeEvents();
                 closeMiscWorks();
                 closeReview();
+                closeStitch();
               }
               return next;
             });
@@ -589,6 +604,7 @@ export function OfficeContactsPanel() {
               closeEvents();
               closeMiscWorks();
               closeReview();
+              closeStitch();
               setEngineerDetailsOpen(true);
             }
           }}
@@ -614,6 +630,7 @@ export function OfficeContactsPanel() {
               closeEngineerDetails();
               closeMiscWorks();
               closeReview();
+              closeStitch();
               setMapOpen(false);
               setEventsOpen(true);
             }
@@ -638,6 +655,7 @@ export function OfficeContactsPanel() {
               closeEngineerDetails();
               closeEvents();
               closeReview();
+              closeStitch();
               setMapOpen(false);
               setMiscWorksOpen(true);
             }
@@ -664,6 +682,7 @@ export function OfficeContactsPanel() {
               closeEngineerDetails();
               closeEvents();
               closeMiscWorks();
+              closeStitch();
               setMapOpen(false);
               setReviewOpen(true);
             }
@@ -678,6 +697,33 @@ export function OfficeContactsPanel() {
         >
           ביקורת
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (stitchOpen) {
+              closeStitch();
+            } else {
+              closePanel();
+              closeEngineerDetails();
+              closeEvents();
+              closeMiscWorks();
+              closeReview();
+              setMapOpen(false);
+              setStitchOpen(true);
+            }
+          }}
+          className={`${squareSideButtonClass} ${
+            stitchOpen ? "bg-black text-white hover:bg-black/90" : ""
+          }`}
+          style={stitchOpen ? undefined : { backgroundColor: cream }}
+          aria-label="חיבור תצלומי אוויר"
+          aria-expanded={stitchOpen}
+          aria-pressed={stitchOpen}
+        >
+          תצלומי
+          <br />
+          אוויר
+        </button>
       </div>
 
       <OutlookEventsPanel open={eventsOpen} onClose={closeEvents} />
@@ -685,6 +731,7 @@ export function OfficeContactsPanel() {
       <ReviewPanel open={reviewOpen} onClose={closeReview} />
 
       {mapOpen ? <SurveyMapModal open={mapOpen} onClose={() => setMapOpen(false)} /> : null}
+      {stitchOpen ? <ImageStitchingTool open={stitchOpen} onClose={closeStitch} /> : null}
 
       {engineerDetailsOpen && (
         <aside

@@ -6,18 +6,16 @@ import { useEffect, useState } from "react";
 import { useSignInOpen } from "@/components/SignInOpenContext";
 
 type AuthGateMessageProps = {
-  /** הודעה כשצריך להתחבר */
   signedOutMessage: string;
-  /** הודעה בזמן טעינה רגילה */
   loadingMessage?: string;
 };
 
 /**
  * מציג מצב אימות בלי להיתקע לנצח על "טוען...":
  * - לא מחכים ל-Convex כש-Clerk כבר יודע שהמשתמש מנותק
- * - אחרי כמה שניות של תקיעה מציגים הודעת עזרה / כפתור התחברות
+ * - אחרי timeout קצר מציגים כפתור התחברות
  */
-export function useAuthGate(timeoutMs = 4000) {
+export function useAuthGate(timeoutMs = 2000) {
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
   const { isAuthenticated, isLoading: isConvexAuthLoading } = useConvexAuth();
   const [timedOut, setTimedOut] = useState(false);
@@ -57,29 +55,16 @@ export function AuthGateMessage({
   const { isLoading, needsSignIn, timedOut } = useAuthGate();
   const { openSignIn } = useSignInOpen();
 
-  if (timedOut) {
+  if (timedOut || needsSignIn) {
     return (
       <div className="text-sm text-black/70 text-center py-2 px-2 flex flex-col gap-2 items-center">
-        <p>הטעינה לוקחת יותר מדי זמן.</p>
-        <p>
-          ודאו שרצים <span className="font-semibold">bunx convex dev</span> ו־
-          <span className="font-semibold">bun dev</span>, ואז רעננו.
-        </p>
-        <button
-          type="button"
-          onClick={openSignIn}
-          className="rounded-2xl border-2 border-black bg-black text-white px-4 py-2 text-sm font-medium hover:bg-black/90"
-        >
-          התחברות
-        </button>
-      </div>
-    );
-  }
-
-  if (needsSignIn) {
-    return (
-      <div className="text-sm text-black/70 text-center py-2 px-2 flex flex-col gap-2 items-center">
-        <p>{signedOutMessage}</p>
+        <p>{timedOut ? "הטעינה לוקחת יותר מדי זמן." : signedOutMessage}</p>
+        {timedOut ? (
+          <p>
+            ודאו שרצים <span className="font-semibold">bunx convex dev</span> ו־
+            <span className="font-semibold">bun dev</span>, ואז רעננו.
+          </p>
+        ) : null}
         <button
           type="button"
           onClick={openSignIn}

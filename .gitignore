@@ -43,3 +43,6 @@ tools/cloudflared.exe
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# OpenCV.js is copied from node_modules on postinstall (see scripts/copy-opencv.mjs)
+/public/opencv/opencv.js

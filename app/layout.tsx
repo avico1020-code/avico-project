@@ -21,8 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="he" dir="rtl">
-      <body className="antialiased">
+    <html lang="he" dir="rtl" style={{ backgroundColor: "#FFFDF7" }}>
+      <body className="antialiased" style={{ backgroundColor: "#FFFDF7", minHeight: "100vh" }}>
         <Providers>
           <ProfileButton />
           {children}

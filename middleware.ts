@@ -1,6 +1,14 @@
-import { clerkMiddleware } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 
-export default clerkMiddleware();
+/**
+ * Pass-through בלבד.
+ * clerkMiddleware תוקע את השרת (מאות חיבורים / timeout) בסביבה הזו.
+ * האימות נשאר ב־AuthGate + ClerkProvider בצד הלקוח.
+ */
+export function middleware(_request: NextRequest) {
+  return NextResponse.next();
+}
 
 export const config = {
   matcher: [

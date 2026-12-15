@@ -15,7 +15,6 @@ export default function ProfileButton() {
   const { signOut } = useClerk();
   const { openSignIn } = useSignInOpen();
   const [isOpen, setIsOpen] = useState(false);
-  const [autoOpened, setAutoOpened] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -28,21 +27,21 @@ export default function ProfileButton() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // אחרי טעינת Clerk – אם לא מחוברים, פותחים התחברות אוטומטית פעם אחת
-  // (השהייה קצרה כדי לא לחסום את ה־UI בזמן hydration)
-  useEffect(() => {
-    if (!isLoaded || autoOpened || isSignedIn) return;
-    const timer = window.setTimeout(() => {
-      openSignIn();
-      setAutoOpened(true);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [isLoaded, isSignedIn, autoOpened, openSignIn]);
-
   const handleSignOut = async () => {
     await signOut();
     setIsOpen(false);
   };
+
+  // עד שClerk נטען – כפתור ניטרלי בלי לפתוח מודאל אוטומטית
+  if (!isLoaded) {
+    return (
+      <div className="fixed top-2 end-2 z-50 md:top-4 md:end-4">
+        <Button className={buttonClass} disabled={true} aria-label="טוען התחברות">
+          טוען...
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed top-2 end-2 z-50 md:top-4 md:end-4" ref={dropdownRef}>
