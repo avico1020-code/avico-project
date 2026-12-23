@@ -7,7 +7,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tunnelUrlFile = join(root, ".tunnel-url");
 const localBinary = join(root, "tools", "cloudflared.exe");
 const cloudflaredBin = existsSync(localBinary) ? localBinary : "cloudflared";
-const APP_ORIGIN = "http://127.0.0.1:3000";
+const APP_ORIGIN = "http://localhost:3000";
 
 if (!existsSync(localBinary)) {
   console.warn("⚠️  לא נמצא tools/cloudflared.exe — מנסה cloudflared מה-PATH.\n");
@@ -36,7 +36,7 @@ async function waitForApp(maxAttempts = 40) {
 
 const appReady = await waitForApp();
 if (!appReady) {
-  console.error("❌ האפליקציה לא עלתה על http://127.0.0.1:3000");
+  console.error("❌ האפליקציה לא עלתה על http://localhost:3000");
   console.error("   הריצו קודם bunx convex dev ו־bun dev, ואז שוב: bun phone\n");
   process.exit(1);
 }

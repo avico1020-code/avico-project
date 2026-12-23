@@ -1,18 +1,14 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
 /**
- * Pass-through בלבד.
- * clerkMiddleware תוקע את השרת (מאות חיבורים / timeout) בסביבה הזו.
- * האימות נשאר ב־AuthGate + ClerkProvider בצד הלקוח.
+ * נדרש לכל נתיב שקורא ל-auth() בצד השרת – בלעדיו auth() זורק שגיאה (500).
+ *
+ * ה-matcher מצומצם בכוונה: הרצת Clerk על כל הבקשות תקעה בעבר את השרת,
+ * ושאר הדפים מאמתים בצד הלקוח ומול Convex.
+ * כשמוסיפים auth() בנתיב חדש – חובה להוסיף אותו גם כאן.
  */
-export function middleware(_request: NextRequest) {
-  return NextResponse.next();
-}
+export default clerkMiddleware();
 
 export const config = {
-  matcher: [
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
-    "/(api|trpc)(.*)",
-  ],
+  matcher: ["/projects/:id+", "/api/outlook/:path*"],
 };
