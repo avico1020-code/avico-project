@@ -18,6 +18,7 @@ import { type MouseEvent, useEffect, useMemo, useState } from "react";
 import { AuthGateMessage, useAuthGate } from "@/components/AuthGateMessage";
 import { CopyEmailButton } from "@/components/CopyEmailButton";
 import { useNotebookFocus } from "@/components/NotebookFocusContext";
+import { OpenTasksReminder } from "@/components/OpenTasksReminder";
 import {
   SIGNED_PROTOCOL_STATUS,
   SignedPlansDownloadPrompt,
@@ -285,6 +286,8 @@ export function HomeSidePanel() {
   } | null>(null);
 
   const [statusesOverviewOpen, setStatusesOverviewOpen] = useState(false);
+  // הדגשת חלונית הסטטוסים (שאר הדף מוחשך) אחרי "בדיקה" בתזכורת
+  const [statusesSpotlight, setStatusesSpotlight] = useState(false);
   const [statusesTab, setStatusesTab] = useState<"all" | "tasks" | "siteOrg">("all");
   const [openedFromStatuses, setOpenedFromStatuses] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -323,6 +326,23 @@ export function HomeSidePanel() {
     }
   }, [isAuthenticated]);
 
+  useEffect(() => {
+    if (!statusesOverviewOpen) {
+      setStatusesSpotlight(false);
+    }
+  }, [statusesOverviewOpen]);
+
+  useEffect(() => {
+    if (!statusesSpotlight) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setStatusesOverviewOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [statusesSpotlight]);
+
   const handleOpenPopup = () => {
     setSelectedTask(null);
     setStatusMenu(null);
@@ -350,6 +370,35 @@ export function HomeSidePanel() {
       return next;
     });
   };
+
+  const handleCheckFromReminder = () => {
+    setSelectedTask(null);
+    setStatusMenu(null);
+    setHoveredTask(null);
+    setIsListEditMode(false);
+    setSelectedListIds([]);
+    // מנקים חיפוש כדי שהטבלה תתאים למספרים שהוצגו בתזכורת
+    setSearchQuery("");
+    setStatusesTab("all");
+    setStatusesSpotlight(true);
+    setStatusesOverviewOpen(true);
+  };
+
+  const isReminderSuspended =
+    statusesSpotlight ||
+    popupOpen ||
+    qrOpen ||
+    isEditingDescription ||
+    isAddingEntry ||
+    isAddingLink ||
+    isAddingContact ||
+    siteOrgPromptTaskId !== null ||
+    siteOrgUpdatePromptTaskId !== null ||
+    signedPlansPromptTaskId !== null ||
+    editingListTaskId !== null ||
+    editingEntryId !== null ||
+    editingLinkId !== null ||
+    editingContactId !== null;
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const filteredTasks = (tasks ?? []).filter((t) => {
@@ -1325,9 +1374,18 @@ export function HomeSidePanel() {
       )}
 
       {/* סקירת סטטוסים – משימות לפי סוג פעולה */}
+      {statusesOverviewOpen && statusesSpotlight && (
+        <button
+          type="button"
+          tabIndex={-1}
+          className="fixed inset-0 z-[60] cursor-default bg-black/70"
+          aria-label="סגור סטטוסים"
+          onClick={() => setStatusesOverviewOpen(false)}
+        />
+      )}
       {statusesOverviewOpen && (
         <div
-          className="fixed z-30 flex flex-col gap-3 overflow-hidden rounded-2xl border-2 border-black bg-white/95 p-4 shadow-lg max-md:inset-x-3 max-md:top-14 max-md:bottom-3 max-md:w-auto max-md:min-w-0 max-md:max-w-none md:top-[10.5rem] md:bottom-4 md:right-[calc(min(30vw,380px)+2rem)] md:w-[28vw] md:min-w-[240px] md:max-w-[380px] md:p-5"
+          className={`${statusesSpotlight ? "z-[70] shadow-2xl ring-4 ring-white/70" : "z-30 shadow-lg"} fixed flex flex-col gap-3 overflow-hidden rounded-2xl border-2 border-black bg-white/95 p-4 max-md:inset-x-3 max-md:top-14 max-md:bottom-3 max-md:w-auto max-md:min-w-0 max-md:max-w-none md:top-[10.5rem] md:bottom-4 md:right-[calc(min(30vw,380px)+2rem)] md:w-[28vw] md:min-w-[240px] md:max-w-[380px] md:p-5`}
           style={{ backgroundColor: cream }}
           aria-label="משימות לפי סטטוס"
           role="dialog"
@@ -2319,6 +2377,19 @@ export function HomeSidePanel() {
           </div>
         </div>
       )}
+
+      <OpenTasksReminder
+        ready={isAuthenticated && tasks !== undefined && projectsWithOpenTasks !== undefined}
+        suspended={isReminderSuspended}
+        projectsWithTasks={projectsWithOpenTasks?.length ?? 0}
+        siteOrgRequired={(tasks ?? []).filter((t) => t.needsSiteOrganization === true).length}
+        siteOrgInDrawing={
+          (tasks ?? []).filter(
+            (t) => t.siteOrganizationInDrawing === true && t.needsSiteOrganization !== true
+          ).length
+        }
+        onCheck={handleCheckFromReminder}
+      />
 
       {siteOrgPromptTaskId && (
         <div
