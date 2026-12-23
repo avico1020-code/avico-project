@@ -119,6 +119,57 @@ export const remove = mutation({
     if (!project || project.clerkId !== identity.subject) {
       throw new Error("Project not found or access denied");
     }
+
+    const arrangements = await ctx.db
+      .query("projectArrangements")
+      .withIndex("by_project_id", (q) => q.eq("projectId", id))
+      .collect();
+    for (const arrangement of arrangements) {
+      const answers = await ctx.db
+        .query("arrangementChecklistAnswers")
+        .withIndex("by_arrangement_id", (q) => q.eq("arrangementId", arrangement._id))
+        .collect();
+      for (const answer of answers) {
+        await ctx.db.delete(answer._id);
+      }
+      await ctx.db.delete(arrangement._id);
+    }
+
+    const relatedTables = [
+      "projectLinks",
+      "projectContacts",
+      "projectJournalEntries",
+      "projectStatusEntries",
+    ] as const;
+    for (const table of relatedTables) {
+      const rows = await ctx.db
+        .query(table)
+        .withIndex("by_project_id", (q) => q.eq("projectId", id))
+        .collect();
+      for (const row of rows) {
+        await ctx.db.delete(row._id);
+      }
+    }
+
+    const openRows = await ctx.db
+      .query("projectOpenProjects")
+      .withIndex("by_clerk_project", (q) => q.eq("clerkId", identity.subject).eq("projectId", id))
+      .collect();
+    for (const row of openRows) {
+      await ctx.db.delete(row._id);
+    }
+
+    // משימות המחברת נשארות – רק הקישור לפרויקט שנמחק מוסר
+    const tasks = await ctx.db
+      .query("notebookTasks")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
+      .collect();
+    for (const task of tasks) {
+      if (task.projectId === id) {
+        await ctx.db.patch(task._id, { projectId: undefined });
+      }
+    }
+
     await ctx.db.delete(id);
   },
 });

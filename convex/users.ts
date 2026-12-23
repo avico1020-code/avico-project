@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalQuery, mutation, query } from "./_generated/server";
 
 export const getCurrentUser = query({
   args: {},
@@ -21,11 +21,21 @@ export const getCurrentUser = query({
 export const getById = query({
   args: { userId: v.id("users") },
   handler: async (ctx, { userId }) => {
-    return await ctx.db.get(userId);
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      return null;
+    }
+
+    const user = await ctx.db.get(userId);
+    if (!user || user.clerkId !== identity.subject) {
+      return null;
+    }
+    return user;
   },
 });
 
-export const listActive = query({
+/** פנימי בלבד – לא נגיש מהדפדפן, כי הוא מחזיר פרטים של כל המשתמשים */
+export const listActive = internalQuery({
   args: {},
   handler: async (ctx) => {
     return await ctx.db
@@ -81,6 +91,11 @@ export const updateProfile = mutation({
       throw new Error("Not authenticated");
     }
 
+    const user = await ctx.db.get(userId);
+    if (!user || user.clerkId !== identity.subject) {
+      throw new Error("User not found or access denied");
+    }
+
     await ctx.db.patch(userId, {
       fullName,
       updatedAt: Date.now(),
@@ -96,6 +111,11 @@ export const remove = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
       throw new Error("Not authenticated");
+    }
+
+    const user = await ctx.db.get(userId);
+    if (!user || user.clerkId !== identity.subject) {
+      throw new Error("User not found or access denied");
     }
 
     await ctx.db.delete(userId);
