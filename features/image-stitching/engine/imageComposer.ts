@@ -18,6 +18,9 @@ export type ComposeInput = {
 /**
  * Compose full-resolution images with integer translations only.
  * Overlaps: prefer pixels farther from image edges (interior wins).
+ *
+ * Uncovered pixels stay fully transparent (RGBA 0,0,0,0) via an explicit
+ * coverage mask — never filled with opaque black (real aerial black must remain).
  */
 export function composeImages(input: ComposeInput): StitchResult {
   const byId = new Map(input.images.map((img) => [img.id, img]));
@@ -25,7 +28,9 @@ export function composeImages(input: ComposeInput): StitchResult {
     .map((id) => {
       const img = byId.get(id);
       const pos = input.positions.get(id);
-      if (!img || !pos) return null;
+      if (!img || !pos) {
+        return null;
+      }
       return { img, x: pos.x, y: pos.y };
     })
     .filter((v): v is { img: StitchImageInput; x: number; y: number } => v !== null);
@@ -56,7 +61,10 @@ export function composeImages(input: ComposeInput): StitchResult {
     throw err;
   }
 
+  // Transparent canvas: all alpha = 0 until a source pixel covers the cell.
   const rgba = new Uint8ClampedArray(pixels * 4);
+  /** 1 = covered by at least one source pixel (coverage mask). */
+  const coverage = new Uint8Array(pixels);
   const depth = new Float32Array(pixels);
 
   const placements: ImagePlacement[] = [];
@@ -78,29 +86,50 @@ export function composeImages(input: ComposeInput): StitchResult {
 
     for (let y = 0; y < h; y++) {
       const dy = oy + y;
-      if (dy < 0 || dy >= height) continue;
+      if (dy < 0 || dy >= height) {
+        continue;
+      }
       for (let x = 0; x < w; x++) {
         const dx = ox + x;
-        if (dx < 0 || dx >= width) continue;
+        if (dx < 0 || dx >= width) {
+          continue;
+        }
         const si = (y * w + x) * 4;
-        const alpha = src[si + 3]!;
-        if (alpha < 8) continue;
+        const srcAlpha = src[si + 3] ?? 0;
+        // Skip already-transparent source pixels only (not by RGB color).
+        if (srcAlpha < 8) {
+          continue;
+        }
 
-        // Interior score: distance to nearest edge
+        // Interior score: distance to nearest edge (overlap arbitration).
         const edgeDist = Math.min(x, y, w - 1 - x, h - 1 - y);
-        const score = edgeDist + alpha / 255;
+        const score = edgeDist + srcAlpha / 255;
 
         const di = dy * width + dx;
-        if (score >= depth[di]!) {
+        if (score >= (depth[di] ?? 0)) {
           depth[di] = score;
+          coverage[di] = 1;
           const oi = di * 4;
-          rgba[oi] = src[si]!;
-          rgba[oi + 1] = src[si + 1]!;
-          rgba[oi + 2] = src[si + 2]!;
+          // Preserve original RGB — including true black aerial pixels.
+          rgba[oi] = src[si] ?? 0;
+          rgba[oi + 1] = src[si + 1] ?? 0;
+          rgba[oi + 2] = src[si + 2] ?? 0;
           rgba[oi + 3] = 255;
         }
       }
     }
+  }
+
+  // Explicit pass: uncovered cells → fully transparent (never opaque black fill).
+  for (let i = 0; i < pixels; i++) {
+    if (coverage[i] === 1) {
+      continue;
+    }
+    const oi = i * 4;
+    rgba[oi] = 0;
+    rgba[oi + 1] = 0;
+    rgba[oi + 2] = 0;
+    rgba[oi + 3] = 0;
   }
 
   const trimmed = trimTransparentBorders(rgba, width, height);
@@ -122,18 +151,25 @@ export function composeImages(input: ComposeInput): StitchResult {
   };
 }
 
+/** Trim empty (alpha=0) margins only — keeps internal transparent holes (e.g. L-shape). */
 function trimTransparentBorders(
   rgba: Uint8ClampedArray,
   width: number,
   height: number
-): { rgba: Uint8ClampedArray; width: number; height: number; offsetX: number; offsetY: number } {
+): {
+  rgba: Uint8ClampedArray;
+  width: number;
+  height: number;
+  offsetX: number;
+  offsetY: number;
+} {
   let minX = width;
   let minY = height;
   let maxX = -1;
   let maxY = -1;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      if (rgba[(y * width + x) * 4 + 3]! > 0) {
+      if ((rgba[(y * width + x) * 4 + 3] ?? 0) > 0) {
         minX = Math.min(minX, x);
         minY = Math.min(minY, y);
         maxX = Math.max(maxX, x);

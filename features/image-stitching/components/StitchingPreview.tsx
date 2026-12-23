@@ -139,7 +139,7 @@ export function StitchingPreview({ previewUrl, result }: Props) {
         ref={containerRef}
         role="application"
         aria-label="תצוגת תמונה מחוברת — גרירה להזזה, גלגלת לזום"
-        className="relative flex-1 min-h-[280px] overflow-hidden rounded-2xl border-2 border-black bg-[repeating-conic-gradient(#eee_0_25%,#fff_0_50%)] bg-[length:16px_16px] cursor-grab active:cursor-grabbing"
+        className="relative flex-1 min-h-[280px] overflow-hidden rounded-2xl border-2 border-black bg-neutral-200 cursor-grab active:cursor-grabbing"
         onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -152,7 +152,19 @@ export function StitchingPreview({ previewUrl, result }: Props) {
             transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px)) scale(${scale})`,
           }}
         >
-          <div className="relative" style={{ width: result.width, height: result.height }}>
+          {/* Checkerboard = preview only; not baked into the exported PNG */}
+          <div
+            className="relative"
+            style={{
+              width: result.width,
+              height: result.height,
+              backgroundImage:
+                "linear-gradient(45deg, #cfcfcf 25%, transparent 25%), linear-gradient(-45deg, #cfcfcf 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #cfcfcf 75%), linear-gradient(-45deg, transparent 75%, #cfcfcf 75%)",
+              backgroundSize: "16px 16px",
+              backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
+              backgroundColor: "#ffffff",
+            }}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={previewUrl}

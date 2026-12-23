@@ -166,10 +166,13 @@ export function useImageStitching() {
         );
         cleanupResultPreview();
         setResultPreviewUrl(URL.createObjectURL(blob));
-      } catch {
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : "";
         setError({
           code: "OUT_OF_MEMORY",
-          message: "החיבור הצליח אך הכנת התצוגה/ההורדה נכשלה מחוסר זיכרון.",
+          message: detail
+            ? `החיבור הצליח אך הכנת התצוגה נכשלה (${detail}). נסו להוריד ישירות או לצמצם מספר תמונות.`
+            : "החיבור הצליח אך הכנת התצוגה/ההורדה נכשלה מחוסר זיכרון.",
         });
       }
     },
@@ -217,9 +220,7 @@ export function useImageStitching() {
   const ensureWorker = useCallback((): Worker | null => {
     if (workerRef.current) return workerRef.current;
     try {
-      const worker = new Worker(
-        new URL("../workers/stitching.worker.ts", import.meta.url)
-      );
+      const worker = new Worker(new URL("../workers/stitching.worker.ts", import.meta.url));
       worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => {
         const msg = event.data;
         if (msg.requestId !== requestIdRef.current) return;
